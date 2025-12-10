@@ -48,15 +48,36 @@
         .header-left h2 { font-size: 24px; font-weight: 700; }
         .header-left p { font-size: 14px; opacity: 0.9; }
 
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 15px; /* Jarak antar tombol di header */
+        }
+
+        /* Link Navigasi Baru (Categories & Budget) */
+        .nav-link {
+            color: rgba(255, 255, 255, 0.9);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: color 0.3s;
+        }
+        .nav-link:hover {
+            color: #fff;
+            text-decoration: underline;
+        }
+
         .btn-logout {
             background-color: rgba(255, 255, 255, 0.2);
             color: white;
-            padding: 10px 20px;
+            padding: 8px 15px;
             text-decoration: none;
             border-radius: 5px;
+            font-size: 14px;
             font-weight: 500;
             transition: background 0.3s;
             border: 1px solid rgba(255, 255, 255, 0.4);
+            margin-left: 10px;
         }
 
         .btn-logout:hover { background-color: rgba(255, 255, 255, 0.4); }
@@ -153,6 +174,7 @@
         @media (max-width: 768px) {
             .balance-card { flex-direction: column; align-items: flex-start; gap: 20px; }
             .dashboard-header { flex-direction: column; gap: 15px; text-align: center; }
+            .header-right { flex-direction: column; gap: 10px; }
         }
     </style>
     
@@ -173,6 +195,9 @@
                 <p>Welcome back, <strong>{{ username }}</strong>!</p>
             </div>
             <div class="header-right">
+                <a href="/categories" class="nav-link"><i class="fas fa-tags"></i> Categories</a>
+                <a href="/budgets" class="nav-link"><i class="fas fa-wallet"></i> Budget</a>
+                
                 <a href="/logout" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Logout</a>
             </div>
         </div>
@@ -209,17 +234,31 @@
                     <thead>
                         <tr>
                             <th width="15%">Date</th>
-                            <th width="25%">Description</th>
+                            <th width="20%">Category</th> <th width="20%">Description</th>
                             <th width="10%">Type</th>
-                            <th width="20%">Amount</th>
-                            <th width="20%">Notes</th>
-                            <th width="10%" style="text-align: center;">Action</th> </tr>
+                            <th width="15%">Amount</th>
+                            <th width="15%">Notes</th>
+                            <th width="5%" style="text-align: center;">Action</th>
+                        </tr>
                     </thead>
                     <tbody>
                         {% for t in transactions %}
                         <tr>
                             <td>{{ t['transaction_date'].strftime('%Y-%m-%d') }}</td>
+                            
+                            <td>
+                                {% if t['category_name'] %}
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <i class="{{ t['icon_class'] }}" style="color: #6a11cb;"></i>
+                                        <span>{{ t['category_name'] }}</span>
+                                    </div>
+                                {% else %}
+                                    <span style="color: #999; font-style: italic;">Uncategorized</span>
+                                {% endif %}
+                            </td>
+
                             <td>{{ t['transaction_name'] }}</td>
+                            
                             <td>
                                 <span class="badge {{ 'badge-income' if t['type'] == 'Income' else 'badge-expense' }}">
                                     {{ t['type'] }}

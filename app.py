@@ -1,19 +1,19 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 import psycopg2
 import psycopg2.extras
+from datetime import datetime # Import datetime untuk fitur Budget
 
 app = Flask(__name__)
-app.secret_key = 'kunci_rahasia_anda' # Diperlukan untuk session
+app.secret_key = 'kunci_rahasia_anda' 
 
-# Konfigurasi Database
+# --- KONFIGURASI DATABASE ---
 DB_HOST = "localhost"
 DB_NAME = "finance_db"
 DB_USER = "postgres"
-DB_PASS = "msibravo"
-DB_PORT = "5433" # Sesuaikan dengan angka yang Anda lihat di pgAdmin
+DB_PASS = "msibravo"   # Password sesuai konfigurasi Anda
+DB_PORT = "5433"       # Port sesuai konfigurasi Anda
 
 def get_db_connection():
-    # Masukkan parameter port di sini
     conn = psycopg2.connect(
         host=DB_HOST, 
         database=DB_NAME, 
@@ -22,6 +22,7 @@ def get_db_connection():
         port=DB_PORT 
     )
     return conn
+
 # --- ROUTES ---
 
 @app.route('/')
@@ -82,27 +83,22 @@ def register():
 
 @app.route('/forgot_password', methods=['GET', 'POST'])
 def forgot_password():
-    # Jika baru membuka halaman (GET), mulai dari tahap 1 & bersihkan sesi sisa
     if request.method == 'GET':
         session.pop('reset_username', None)
         return render_template('forgot_password.html', stage=1)
 
-    # Ambil tahap saat ini dari input hidden di HTML
     current_stage = int(request.form.get('stage', 1))
     
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
 
-    # --- LOGIKA TAHAP 1: VALIDASI USERNAME ---
+    # TAHAP 1: VALIDASI USERNAME
     if current_stage == 1:
         username = request.form['username']
-        
-        # Cek apakah username ada
         cur.execute("SELECT * FROM users WHERE username = %s", (username,))
         user = cur.fetchone()
         
         if user:
-            # Username ketemu, simpan sementara di session dan lanjut ke Tahap 2
             session['reset_username'] = username
             cur.close()
             conn.close()
@@ -113,28 +109,25 @@ def forgot_password():
             conn.close()
             return render_template('forgot_password.html', stage=1)
 
-    # --- LOGIKA TAHAP 2: VALIDASI EMAIL ---
+    # TAHAP 2: VALIDASI EMAIL
     elif current_stage == 2:
         email = request.form['email']
-        username = session.get('reset_username') # Ambil username yg disimpan tadi
+        username = session.get('reset_username')
         
-        # Cek apakah email cocok dengan username tersebut
         cur.execute("SELECT * FROM users WHERE username = %s AND email = %s", (username, email))
         user = cur.fetchone()
         
         if user:
-            # Cocok! Lanjut ke Tahap 3 (Reset Password)
             cur.close()
             conn.close()
             return render_template('forgot_password.html', stage=3)
         else:
-            # Email salah/tidak cocok
             flash("Email provided does not match our records for this username.")
             cur.close()
             conn.close()
             return render_template('forgot_password.html', stage=2)
 
-    # --- LOGIKA TAHAP 3: UPDATE PASSWORD ---
+    # TAHAP 3: UPDATE PASSWORD
     elif current_stage == 3:
         new_password = request.form['new_password']
         confirm_password = request.form['confirm_password']
@@ -146,11 +139,8 @@ def forgot_password():
             conn.close()
             return render_template('forgot_password.html', stage=3)
         
-        # Update password di database
         cur.execute("UPDATE users SET password = %s WHERE username = %s", (new_password, username))
         conn.commit()
-        
-        # Bersihkan session
         session.pop('reset_username', None)
         cur.close()
         conn.close()
@@ -160,6 +150,133 @@ def forgot_password():
 
     return render_template('forgot_password.html', stage=1)
 
+# --- NEW ROUTE: CATEGORIES ---
+@app.route('/categories', methods=['GET', 'POST'])
+def categories():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+
+    # Menambah Kategori Baru
+    if request.method == 'POST':
+        name = request.form['category_name']
+        c_type = request.form['type']
+        icon = request.form['icon_class']
+        
+        cur.execute("""
+            INSERT INTO categories (category_name, type, icon_class, username_ref)
+            VALUES (%s, %s, %s, %s)
+        """, (name, c_type, icon, session['username']))
+        conn.commit()
+        flash('Category added successfully!')
+        return redirect(url_for('categories'))
+
+    # Menampilkan Daftar Kategori User Ini
+    cur.execute("SELECT * FROM categories WHERE username_ref = %s ORDER BY type, category_name", (session['username'],))
+    user_categories = cur.fetchall()
+    
+    cur.close()
+    conn.close()
+    return render_template('categories.html', categories=user_categories)
+
+# --- NEW ROUTE: BUDGETS ---
+@app.route('/budgets', methods=['GET', 'POST'])
+def budgets():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+
+    if request.method == 'POST':
+        # PERBAIKAN DI SINI: Gunakan .get() bukan [] agar tidak crash jika kosong
+        category_id = request.form.get('category_id')
+        amount = request.form['amount_limit']
+        period = datetime.now().strftime('%m-%Y')
+        
+        # VALIDASI: Cek apakah user benar-benar memilih kategori
+        if not category_id:
+            flash('Error: You must create and select an Expense category first!')
+            cur.close()
+            conn.close()
+            return redirect(url_for('budgets'))
+        
+        # Jika lolos validasi, baru simpan ke database
+        cur.execute("""
+            INSERT INTO budgets (category_id, amount_limit, period_month, username_ref)
+            VALUES (%s, %s, %s, %s)
+        """, (category_id, amount, period, session['username']))
+        conn.commit()
+        flash('Budget set successfully!')
+        cur.close()
+        conn.close()
+        return redirect(url_for('budgets'))
+
+    # --- Bagian GET (Menampilkan Halaman) ---
+
+    # Ambil Kategori (Hanya tipe Expense) untuk dropdown
+    cur.execute("SELECT * FROM categories WHERE username_ref = %s AND type = 'Expense'", (session['username'],))
+    expense_categories = cur.fetchall()
+
+    # Ambil Data Budget User
+    cur.execute("""
+        SELECT b.*, c.category_name, c.icon_class 
+        FROM budgets b
+        JOIN categories c ON b.category_id = c.category_id
+        WHERE b.username_ref = %s
+    """, (session['username'],))
+    user_budgets = cur.fetchall()
+    
+    cur.close()
+    conn.close()
+    return render_template('budgets.html', budgets=user_budgets, categories=expense_categories)
+
+# --- UPDATE ROUTE: ADD TRANSACTION ---
+@app.route('/add_transaction', methods=['GET', 'POST'])
+def add_transaction():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+
+    if request.method == 'POST':
+        name = request.form['name']
+        category_id = request.form['category_id'] # Ambil ID dari dropdown
+        
+        # Validasi jika user tidak memilih kategori (walaupun required di HTML)
+        if not category_id: category_id = None 
+        
+        # Otomatis tentukan Type (Income/Expense) berdasarkan kategori yang dipilih
+        t_type = "Expense" # Default
+        if category_id:
+            cur.execute("SELECT type FROM categories WHERE category_id = %s", (category_id,))
+            res = cur.fetchone()
+            if res: t_type = res['type']
+
+        amount = request.form['amount']
+        notes = request.form['notes']
+        
+        cur.execute("""
+            INSERT INTO transactions (user_id, transaction_name, type, amount, notes, category_id)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (session['user_id'], name, t_type, amount, notes, category_id))
+        conn.commit()
+        cur.close()
+        conn.close()
+        return redirect(url_for('dashboard'))
+
+    # Ambil semua kategori user untuk dropdown
+    cur.execute("SELECT * FROM categories WHERE username_ref = %s ORDER BY type, category_name", (session['username'],))
+    categories = cur.fetchall()
+    
+    cur.close()
+    conn.close()
+    return render_template('add_transaction.html', categories=categories)
+
+# --- UPDATE ROUTE: DASHBOARD ---
 @app.route('/dashboard')
 def dashboard():
     if 'user_id' not in session:
@@ -168,8 +285,14 @@ def dashboard():
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
     
-    # Ambil transaksi user
-    cur.execute('SELECT * FROM transactions WHERE user_id = %s ORDER BY transaction_date DESC', (session['user_id'],))
+    # Update Query: LEFT JOIN dengan categories untuk mengambil nama kategori & ikon
+    cur.execute("""
+        SELECT t.*, c.category_name, c.icon_class
+        FROM transactions t
+        LEFT JOIN categories c ON t.category_id = c.category_id
+        WHERE t.user_id = %s 
+        ORDER BY t.transaction_date DESC
+    """, (session['user_id'],))
     transactions = cur.fetchall()
     
     # Hitung Saldo
@@ -186,28 +309,6 @@ def dashboard():
     
     return render_template('dashboard.html', transactions=transactions, balance=balance, username=session['username'])
 
-@app.route('/add_transaction', methods=['GET', 'POST'])
-def add_transaction():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-
-    if request.method == 'POST':
-        name = request.form['name']
-        t_type = request.form['type']
-        amount = request.form['amount']
-        notes = request.form['notes']
-        
-        conn = get_db_connection()
-        cur = conn.cursor()
-        cur.execute('INSERT INTO transactions (user_id, transaction_name, type, amount, notes) VALUES (%s, %s, %s, %s, %s)',
-                    (session['user_id'], name, t_type, amount, notes))
-        conn.commit()
-        cur.close()
-        conn.close()
-        return redirect(url_for('dashboard'))
-
-    return render_template('add_transaction.html')
-
 @app.route('/delete_transaction/<int:transaction_id>', methods=['POST'])
 def delete_transaction(transaction_id):
     if 'user_id' not in session:
@@ -216,7 +317,6 @@ def delete_transaction(transaction_id):
     conn = get_db_connection()
     cur = conn.cursor()
     
-    # Pastikan hanya menghapus transaksi milik user yang sedang login (keamanan)
     cur.execute('DELETE FROM transactions WHERE transaction_id = %s AND user_id = %s', 
                 (transaction_id, session['user_id']))
     conn.commit()

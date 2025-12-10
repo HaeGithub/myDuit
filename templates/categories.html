@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Manage Categories - MyFinance</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* (Gunakan Style CSS yang SAMA dengan add_transaction.html sebelumnya) */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body { background-color: #f0f2f5; min-height: 100vh; padding: 20px; display: flex; justify-content: center; }
+        
+        .container { width: 100%; max-width: 800px; display: flex; flex-direction: column; gap: 20px; }
+        
+        .card { background: #fff; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); overflow: hidden; }
+        .card-header { background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%); padding: 25px; color: white; text-align: center; }
+        .card-body { padding: 30px; }
+        
+        /* Form Style */
+        .form-row { display: flex; gap: 15px; margin-bottom: 15px; }
+        .form-control { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; }
+        .btn-primary { background: #6a11cb; color: white; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+        
+        /* List Style */
+        .category-item { display: flex; align-items: center; padding: 15px; border-bottom: 1px solid #eee; justify-content: space-between; }
+        .cat-info { display: flex; align-items: center; gap: 15px; }
+        .cat-icon { width: 40px; height: 40px; background: #f0f2f5; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #6a11cb; }
+        .badge { padding: 5px 10px; border-radius: 15px; font-size: 12px; font-weight: 600; }
+        .bg-inc { background: #d1e7dd; color: #0f5132; }
+        .bg-exp { background: #f8d7da; color: #842029; }
+        
+        .nav-link { text-decoration: none; color: #666; margin-bottom: 10px; display: inline-block; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="/dashboard" class="nav-link"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+
+        <div class="card">
+            <div class="card-header"><h2>Manage Categories</h2></div>
+            <div class="card-body">
+                <form method="POST">
+                    <div class="form-row">
+                        <input type="text" name="category_name" class="form-control" placeholder="Category Name (e.g., Food)" required>
+                        <select name="type" class="form-control" style="width: 150px;">
+                            <option value="Expense">Expense</option>
+                            <option value="Income">Income</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <select name="icon_class" class="form-control">
+                            <option value="fas fa-utensils">🍴 Food (Utensils)</option>
+                            <option value="fas fa-shopping-cart">🛒 Shopping</option>
+                            <option value="fas fa-bus">🚌 Transport</option>
+                            <option value="fas fa-home">🏠 Home/Rent</option>
+                            <option value="fas fa-gamepad">🎮 Entertainment</option>
+                            <option value="fas fa-briefcase">💼 Salary/Work</option>
+                            <option value="fas fa-graduation-cap">🎓 Education</option>
+                            <option value="fas fa-wallet">👛 Others</option>
+                        </select>
+                        <button type="submit" class="btn-primary">Add New</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body" style="padding: 0;">
+                {% for c in categories %}
+                <div class="category-item">
+                    <div class="cat-info">
+                        <div class="cat-icon"><i class="{{ c['icon_class'] }}"></i></div>
+                        <strong>{{ c['category_name'] }}</strong>
+                    </div>
+                    <span class="badge {{ 'bg-inc' if c['type'] == 'Income' else 'bg-exp' }}">
+                        {{ c['type'] }}
+                    </span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</body>
+</html>
