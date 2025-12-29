@@ -13,7 +13,7 @@ app.secret_key = 'kunci_rahasia_anda'
 # Gunakan path absolut untuk keamanan dan konsistensi
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 UPLOAD_FOLDER = os.path.join(BASE_DIR, 'static', 'uploads')
-ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'} # Tambahkan webp
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
@@ -84,6 +84,121 @@ def login():
                 flash('Incorrect username or password!')
     return render_template('login.html')
 
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    if request.method == 'POST':
+        username = request.form['username']
+        email = request.form['email']
+        password = request.form['password']
+        
+        conn = get_db_connection()
+        if conn:
+            cur = conn.cursor()
+            try:
+                # Cek apakah username sudah ada
+                cur.execute('SELECT user_id FROM users WHERE username = %s', (username,))
+                if cur.fetchone():
+                    flash('Username already taken!')
+                    return redirect(url_for('register'))
+                
+                # Insert user baru
+                cur.execute("""
+                    INSERT INTO users (username, password, email, full_name, profile_pic) 
+                    VALUES (%s, %s, %s, %s, %s)
+                """, (username, password, email, username, None)) # full_name default = username
+                
+                conn.commit()
+                flash('Registration successful! Please login.')
+                return redirect(url_for('login'))
+                
+            except Exception as e:
+                conn.rollback()
+                print(f"Error: {e}")
+                flash('Registration failed. Please try again.')
+            finally:
+                cur.close()
+                conn.close()
+                
+    return render_template('register.html')
+
+# --- FORGOT PASSWORD (BARU) ---
+@app.route('/forgot_password', methods=['GET', 'POST'])
+def forgot_password():
+    if 'user_id' in session:
+        return redirect(url_for('dashboard'))
+        
+    stage = 1
+    if request.method == 'POST':
+        stage = int(request.form.get('stage', 1))
+        
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+        
+        try:
+            if stage == 1:
+                # Stage 1: Verifikasi Username
+                username = request.form['username']
+                cur.execute("SELECT * FROM users WHERE username = %s", (username,))
+                user = cur.fetchone()
+                
+                if user:
+                    session['reset_user_id'] = user['user_id']
+                    session['reset_username'] = user['username']
+                    stage = 2 # Lanjut ke tahap verifikasi email
+                else:
+                    flash('Username not found.')
+                    stage = 1
+            
+            elif stage == 2:
+                # Stage 2: Verifikasi Email
+                email = request.form['email']
+                user_id = session.get('reset_user_id')
+                
+                if not user_id:
+                    return redirect(url_for('forgot_password'))
+                
+                # Cek apakah email cocok dengan user_id yang disimpan di session
+                cur.execute("SELECT * FROM users WHERE user_id = %s AND email = %s", (user_id, email))
+                user = cur.fetchone()
+                
+                if user:
+                    stage = 3 # Lanjut ke tahap reset password
+                else:
+                    flash('Email does not match our records.')
+                    stage = 2
+            
+            elif stage == 3:
+                # Stage 3: Buat Password Baru
+                new_pass = request.form['new_password']
+                confirm_pass = request.form['confirm_password']
+                user_id = session.get('reset_user_id')
+                
+                if not user_id:
+                    return redirect(url_for('forgot_password'))
+                
+                if new_pass == confirm_pass:
+                    cur.execute("UPDATE users SET password = %s WHERE user_id = %s", (new_pass, user_id))
+                    conn.commit()
+                    
+                    # Bersihkan session
+                    session.pop('reset_user_id', None)
+                    session.pop('reset_username', None)
+                    
+                    flash('Password reset successful! Please login.')
+                    return redirect(url_for('login'))
+                else:
+                    flash('Passwords do not match.')
+                    stage = 3
+                    
+        except Exception as e:
+            print(f"Error in forgot password: {e}")
+            flash('An error occurred.')
+        finally:
+            cur.close()
+            conn.close()
+            
+    return render_template('forgot_password.html', stage=stage)
+
 @app.route('/logout')
 def logout():
     session.clear()
@@ -109,7 +224,7 @@ def dashboard():
     """, (session['user_id'],))
     transactions = cur.fetchall()
     
-    # 2. Ambil Wallet
+    # 2. Ambil Wallet & Saldo Real-time
     cur.execute("""
         SELECT w.*, 
                (w.initial_balance + COALESCE(SUM(CASE 
@@ -133,8 +248,10 @@ def dashboard():
             month_idx = t['transaction_date'].month - 1
             yearly_expenses[month_idx] += float(t['amount'])
 
+    # 4. Ambil Categories untuk Modal
     cur.execute("SELECT * FROM categories WHERE username_ref = %s ORDER BY type, category_name", (session['username'],))
     categories = cur.fetchall()
+
     wallets_list = sorted(wallets_data, key=lambda x: x['wallet_name'])
 
     cur.close()
@@ -258,7 +375,7 @@ def budgets():
                            wallets=wallets_data,
                            user=user)
 
-# --- PROFILE PAGE (FIXED IMAGE DETECTION) ---
+# --- PROFILE PAGE ---
 @app.route('/profile', methods=['GET', 'POST'])
 def profile():
     if 'user_id' not in session: return redirect(url_for('login'))
@@ -271,11 +388,9 @@ def profile():
         email = request.form.get('email')
         profile_pic = None
         
-        # 1. Cek apakah user memilih avatar statis
         if request.form.get('selected_avatar'):
             profile_pic = request.form.get('selected_avatar')
             
-        # 2. Cek apakah user mengupload foto (ini akan menimpa pilihan avatar statis)
         if 'photo_upload' in request.files:
             file = request.files['photo_upload']
             if file and file.filename != '' and allowed_file(file.filename):
@@ -285,13 +400,11 @@ def profile():
         
         try:
             if profile_pic:
-                # Update foto jika ada
                 cur.execute("""
                     UPDATE users SET full_name = %s, email = %s, profile_pic = %s 
                     WHERE user_id = %s
                 """, (full_name, email, profile_pic, session['user_id']))
             else:
-                # Jangan update kolom profile_pic jika tidak ada foto baru
                 cur.execute("""
                     UPDATE users SET full_name = %s, email = %s
                     WHERE user_id = %s
@@ -307,27 +420,22 @@ def profile():
 
     user = get_current_user()
     
-    # [LOGIC BARU] Deteksi file avatar di folder 'static'
+    # Deteksi file avatar di folder 'static'
     static_avatars = []
-    # Gunakan BASE_DIR yang sudah didefinisikan di atas agar konsisten
     static_dir = os.path.join(BASE_DIR, 'static')
     
-    # Loop untuk mencari poto-1 s/d poto-14 dengan berbagai ekstensi
     for i in range(1, 15):
         found = False
         for ext in ['png', 'jpg', 'jpeg', 'webp']:
             fname = f"poto-{i}.{ext}"
             full_path = os.path.join(static_dir, fname)
-            # Debug: print(f"Checking: {full_path}") 
             if os.path.exists(full_path):
                 static_avatars.append(fname)
                 found = True
-                break # Jika sudah ketemu .png, tidak perlu cek .jpg untuk nomor yang sama
+                break
     
-    # Fallback jika tidak ada file yang ditemukan sama sekali (agar tidak error di template loop)
     if not static_avatars:
-        print("Warning: No static avatars found in", static_dir)
-        # Kita bisa isi dummy atau biarkan kosong
+        static_avatars = [f'poto-{i}.png' for i in range(1, 15)]
     
     cur.close()
     conn.close()

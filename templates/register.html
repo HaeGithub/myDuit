@@ -6,10 +6,9 @@
     <title>Register - MyDuit</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo-myDuit-whitebg.png') }}">
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='LogoMain.png') }}">
 
     <style>
-        /* Menggunakan Style yang Sama Persis dengan Login */
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
 
         body {
@@ -28,14 +27,12 @@
             background-size: cover; background-position: center; background-repeat: no-repeat;
         }
 
-        /* Gradient untuk teks putih */
         .login-left::before {
             content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.4) 40%, rgba(0,0,0,0.1) 100%);
             z-index: 1;
         }
 
-        /* STYLE TEKS BANNER */
         .banner-content {
             position: absolute; bottom: 60px; left: 60px; right: 60px;
             color: white; z-index: 2; text-align: left;
@@ -57,11 +54,16 @@
 
         .login-content { width: 100%; max-width: 360px; }
 
-        .logo-img { width: 120px; margin: 0 auto 30px auto; display: block; }
+        /* [UPDATED] Logo Centered */
+        .logo-img { 
+            width: 80px; 
+            margin: 0 auto 20px auto; /* Auto margin kiri-kanan */
+            display: block; 
+        }
 
         .text-header { text-align: left; margin-bottom: 25px; }
         h2 { font-size: 28px; font-weight: 700; color: #1a1a1a; margin-bottom: 5px; line-height: 1.2; }
-        h2 span { color: #7F33FF; }
+        h2 span { color: #59239C; }
         .subtitle { font-size: 13px; color: #888; font-weight: 400; }
 
         .form-group { margin-bottom: 20px; }
@@ -71,7 +73,7 @@
             outline: none; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
         .form-control::placeholder { color: #BBB; }
-        .form-control:focus { background-color: #fff; border-color: #7F33FF; box-shadow: 0 0 0 4px rgba(127, 51, 255, 0.1); }
+        .form-control:focus { background-color: #fff; border-color: #59239C; box-shadow: 0 0 0 4px rgba(89, 35, 156, 0.1); }
 
         .btn-group { display: flex; flex-direction: column; gap: 15px; margin-top: 10px; }
         .btn {
@@ -80,12 +82,12 @@
             transition: all 0.3s ease; text-align: center; text-decoration: none; letter-spacing: 0.5px;
         }
         .btn-primary {
-            background: linear-gradient(135deg, #7F33FF 0%, #6a11cb 100%); color: #fff;
-            box-shadow: 0 10px 25px -5px rgba(127, 51, 255, 0.4); 
+            background: linear-gradient(135deg, #7E3FCE 0%, #59239C 100%); color: #fff;
+            box-shadow: 0 10px 25px -5px rgba(89, 35, 156, 0.4); 
         }
-        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 15px 30px -5px rgba(127, 51, 255, 0.5); }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 15px 30px -5px rgba(89, 35, 156, 0.5); }
         .btn-outline { background-color: transparent; border: 2px solid #EEE; color: #666; }
-        .btn-outline:hover { border-color: #7F33FF; color: #7F33FF; background-color: rgba(127, 51, 255, 0.05); }
+        .btn-outline:hover { border-color: #59239C; color: #59239C; background-color: rgba(89, 35, 156, 0.05); }
 
         .alert {
             width: 100%; padding: 12px; margin-bottom: 20px; border-radius: 10px;
@@ -93,12 +95,35 @@
             font-size: 12px; display: flex; align-items: center; gap: 10px; font-weight: 500;
         }
 
-        /* --- RESPONSIVE MOBILE (FLOATING CARD) --- */
+        /* --- RESPONSIVE MOBILE (BACKGROUND IMAGE FIX) --- */
         @media (max-width: 1024px) {
-            body { background-color: #f8f9fa; padding: 20px; height: auto; min-height: 100vh; overflow-y: auto; }
-            .login-container { width: 100%; max-width: 450px; height: auto; min-height: auto; flex-direction: column; border-radius: 24px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1); }
+            body { 
+                background-image: url("{{ url_for('static', filename='banner-logo-expanded-burned.png') }}");
+                background-size: cover; 
+                background-position: center; 
+                background-attachment: fixed;
+                padding: 20px; 
+                height: auto; 
+                min-height: 100vh;
+                overflow-y: auto; 
+            }
+            
+            body::before {
+                content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                background: rgba(0, 0, 0, 0.6); z-index: -1;
+            }
+
+            .login-container { 
+                width: 100%; max-width: 450px; 
+                height: auto; min-height: auto; 
+                flex-direction: column; 
+                border-radius: 24px; 
+                background-color: rgba(255, 255, 255, 0.95);
+                backdrop-filter: blur(10px);
+                box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3); 
+            }
             .login-left { display: none; }
-            .login-right { flex: none; width: 100%; padding: 40px 30px; box-shadow: none; }
+            .login-right { flex: none; width: 100%; padding: 40px 30px; box-shadow: none; background: transparent; }
             .login-content { max-width: 100%; }
         }
     </style>
@@ -108,14 +133,14 @@
     <div class="login-container">
         <div class="login-left">
             <div class="banner-content">
-                <h1>Master Your Money,<br>Own Your Future.</h1>
-                <p>Track your expenses, stay within budget, and achieve your financial dreams with MyDuit.</p>
+                <h1>Join MyDuit Today.</h1>
+                <p>Start your journey towards financial freedom.</p>
             </div>
         </div>
 
         <div class="login-right">
             <div class="login-content">
-                <img src="{{ url_for('static', filename='logo-myDuit-whitebg.png') }}" alt="MyDuit Logo" class="logo-img">
+                <img src="{{ url_for('static', filename='logo-myDuit-nobg.png') }}" alt="MyDuit Logo" class="logo-img">
                 
                 <div class="text-header">
                     <h2>Create <span>Account</span></h2>
@@ -141,10 +166,6 @@
 
                     <div class="form-group">
                         <input type="password" name="password" class="form-control" placeholder="Password" required>
-                    </div>
-
-                    <div class="form-group">
-                        <input type="password" name="confirm_password" class="form-control" placeholder="Confirm Password" required>
                     </div>
                     
                     <div class="btn-group">

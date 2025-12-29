@@ -164,62 +164,16 @@ canvas {
 .date-num.active { background-color: var(--primary-color); color: white; box-shadow: 0 4px 10px rgba(89, 35, 156, 0.3); }
 .date-num.empty { cursor: default; }
 
-/* Transaction List (FIXED: Overflow Handling) */
+/* Transaction List */
 .daily-section h3 { font-size: 16px; font-weight: 700; color: var(--text-dark); margin-bottom: 15px; display: flex; justify-content: space-between; }
 .selected-date { font-size: 12px; color: var(--primary-color); }
 .trans-list { display: flex; flex-direction: column; gap: 15px; }
-
-.trans-item { 
-    display: flex; 
-    justify-content: space-between; 
-    align-items: center; 
-    overflow: hidden; /* Mencegah konten keluar box */
-}
-
-.t-left { 
-    display: flex; 
-    align-items: center; 
-    gap: 12px; 
-    flex: 1; /* Mengisi ruang sisa */
-    min-width: 0; /* Penting! Memungkinkan text truncation bekerja di flex child */
-    margin-right: 10px;
-}
-
-.t-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--bg-color); color: var(--primary-color); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
-
-.t-info {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-width: 0; /* Penting untuk ellipsis */
-    flex: 1;
-}
-
-.t-info h4 { 
-    font-size: 13px; 
-    font-weight: 600; 
-    color: var(--text-dark); 
-    margin-bottom: 2px; 
-    white-space: nowrap; /* Teks satu baris */
-    overflow: hidden; /* Sembunyikan sisa teks */
-    text-overflow: ellipsis; /* Tambahkan ... jika kepanjangan */
-}
-
-.t-info p { 
-    font-size: 10px; 
-    color: var(--text-grey); 
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.t-amount { 
-    font-size: 13px; 
-    font-weight: 700; 
-    white-space: nowrap; /* Harga jangan sampai turun baris */
-    flex-shrink: 0; /* Harga tidak boleh mengecil */
-}
-
+.trans-item { display: flex; justify-content: space-between; align-items: center; }
+.t-left { display: flex; align-items: center; gap: 12px; }
+.t-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--bg-color); color: var(--primary-color); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.t-info h4 { font-size: 13px; font-weight: 600; color: var(--text-dark); margin-bottom: 2px; }
+.t-info p { font-size: 10px; color: var(--text-grey); }
+.t-amount { font-size: 13px; font-weight: 700; }
 .inc { color: var(--success-green); }
 .exp { color: var(--danger-red); }
 
@@ -233,56 +187,20 @@ canvas {
 }
 .fab-btn:hover { transform: scale(1.1); }
 
-/* --- MODAL STYLES (RESPONSIVE FIX) --- */
-.modal { 
-    display: none; 
-    position: fixed; 
-    z-index: 2000; 
-    left: 0; 
-    top: 0; 
-    width: 100%; 
-    height: 100%; 
-    overflow: hidden; /* Hidden karena kita scroll contentnya */
-    background-color: rgba(0,0,0,0.5); 
-    backdrop-filter: blur(5px);
-    align-items: center; /* Center vertically on desktop */
-    justify-content: center; /* Center horizontally */
-}
-
+/* --- MODAL STYLES (UNIVERSAL) --- */
+.modal { display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.5); backdrop-filter: blur(5px); }
 .modal-content { 
-    background-color: #fefefe; 
-    width: 90%; 
-    max-width: 500px; 
-    border-radius: 24px; 
-    box-shadow: 0 25px 60px rgba(0,0,0,0.15); 
-    position: relative; 
-    animation: slideUp 0.3s ease-out; 
-    border: none;
-    display: flex; 
-    flex-direction: column; 
-    max-height: 90vh; /* Maksimal 90% dari tinggi layar agar tidak nabrak */
+    background-color: #fefefe; margin: 5% auto; border-radius: 24px; width: 95%; max-width: 500px; 
+    box-shadow: 0 25px 60px rgba(0,0,0,0.15); position: relative; animation: slideUp 0.3s ease-out; border: none;
 }
-
 @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
 /* Modal Elements */
-.modal-header-custom { padding: 20px 30px; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+.modal-header-custom { padding: 20px 30px; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; }
 .modal-title-custom { font-size: 18px; font-weight: 700; color: var(--text-dark); }
 .close { color: #aaa; font-size: 24px; font-weight: bold; cursor: pointer; transition: 0.2s; }
 .close:hover { color: var(--text-dark); }
-
-.modal-body-custom { 
-    padding: 30px; 
-    overflow-y: auto; /* Scrollable area */
-    flex-grow: 1; 
-    /* Scrollbar halus untuk webkit */
-    scrollbar-width: thin;
-    scrollbar-color: #eef2f6 transparent;
-}
-
-.modal-body-custom::-webkit-scrollbar { width: 6px; }
-.modal-body-custom::-webkit-scrollbar-track { background: transparent; }
-.modal-body-custom::-webkit-scrollbar-thumb { background-color: #eef2f6; border-radius: 20px; }
+.modal-body-custom { padding: 30px; max-height: 80vh; overflow-y: auto; }
 
 /* Type Toggle (Income/Expense) */
 .type-toggle-container { background: #f4f7fe; border-radius: 15px; padding: 5px; display: flex; margin-bottom: 25px; }
@@ -502,14 +420,18 @@ canvas {
 }
 
 .edit-avatar-btn {
-    position: absolute; bottom: 5px; right: 5px;
+    position: absolute; bottom: 5px; /* Sesuaikan posisi vertikal */
+    left: 50%; /* Posisikan di tengah secara horizontal */
+    transform: translateX(-50%); /* Geser ke kiri sebesar 50% dari lebarnya sendiri agar pas di tengah */
     width: 35px; height: 35px; background: var(--primary-color);
     border-radius: 50%; border: 3px solid white;
     color: white; display: flex; align-items: center; justify-content: center;
     cursor: pointer; transition: 0.2s; font-size: 14px;
     box-shadow: 0 5px 15px rgba(89, 35, 156, 0.3);
 }
-.edit-avatar-btn:hover { transform: scale(1.1); }
+.edit-avatar-btn:hover { 
+    transform: translateX(-50%) scale(1.1); /* Pertahankan posisi tengah saat hover */
+}
 
 .profile-form-card {
     background: white; border-radius: 24px; padding: 30px;

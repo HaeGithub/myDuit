@@ -110,8 +110,9 @@
         <nav class="nav-menu">
             <a href="/dashboard" class="nav-item active"><i class="fas fa-home"></i> <span>Home</span></a>
             <a href="/wallet" class="nav-item"><i class="fas fa-wallet"></i> <span>Wallet</span></a>
+            <a href="/categories" class="nav-item"><i class="fas fa-chart-pie"></i> <span>Categories</span></a>
             <a href="/budgets" class="nav-item"><i class="fas fa-file-invoice"></i> <span>Report</span></a>
-            <a href="/profile" class="nav-item"><i class="fas fa-user"></i> <span>Profile</span></a>
+            <a href="/logout" class="nav-item"><i class="fas fa-user"></i> <span>Logout</span></a>
         </nav>
     </aside>
 
@@ -154,13 +155,14 @@
         <div class="mobile-cal-section mobile-only" style="display: none;">
             <div id="mobile-calendar-container"></div>
             <div class="daily-section" style="margin-top: 20px;">
-                <h3>Transaction History <span class="selected-date" id="mobileSelectedDate">Today</span></h3>
+                <h3>Transaction History</h3>
                 <div class="trans-list" id="mobileDailyList"></div>
             </div>
         </div>
 
+        <!-- CHART GRID (Category Ranking & Monthly Report) -->
         <div class="chart-grid">
-            <a href="/budgets" class="category-ranking-card">
+            <a href="/categories" class="category-ranking-card">
                 <div class="chart-card">
                     <div class="ranking-header">
                         <div class="ranking-title-group"><h3>Category Ranking</h3><p>Amount</p></div>
@@ -192,7 +194,7 @@
     <aside class="right-sidebar">
         <div id="desktop-calendar-container"></div>
         <div class="daily-section">
-            <h3>Transaction History <span class="selected-date" id="desktopSelectedDate">Today</span></h3>
+            <h3>Recent Transactions</h3>
             <div class="trans-list" id="desktopDailyList"></div>
         </div>
         <div class="fab-container">
@@ -208,7 +210,7 @@
             <button class="mobile-fab" onclick="openTransactionModal()"><i class="fas fa-plus"></i></button>
         </div>
         <a href="/budgets" class="mobile-nav-item"><i class="fas fa-file-invoice"></i> <span>Report</span></a>
-        <a href="/profile" class="mobile-nav-item"><i class="fas fa-user"></i> <span>Profile</span></a>
+        <a href="/logout" class="mobile-nav-item"><i class="fas fa-user"></i> <span>Profile</span></a>
     </nav>
 
     <!-- MODAL ADD TRANSACTION (NEW) -->
@@ -391,9 +393,7 @@
 
     function renderAllCalendars() {
         renderCalendar('desktop-calendar-container', 'desktopDailyList', 'desktopSelectedDate');
-        if(window.innerWidth <= 900) {
-            renderCalendar('mobile-calendar-container', 'mobileDailyList', 'mobileSelectedDate');
-        }
+        renderCalendar('mobile-calendar-container', 'mobileDailyList', 'mobileSelectedDate');
     }
 
     function renderCalendar(containerId, listId, titleId) {
@@ -402,8 +402,7 @@
 
         const year = currentViewDate.getFullYear();
         const month = currentViewDate.getMonth();
-        // Gunakan nama bulan Inggris
-        const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
         
         const firstDay = new Date(year, month, 1).getDay();
         const lastDate = new Date(year, month + 1, 0).getDate();
@@ -418,9 +417,8 @@
                         <i class="fas fa-chevron-right" onclick="changeMonth(1)"></i>
                     </div>
                 </div>
-                <!-- Hari Inggris (S M T W T F S) -->
                 <div class="cal-days">
-                    <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+                    <span>M</span><span>S</span><span>S</span><span>R</span><span>K</span><span>J</span><span>S</span>
                 </div>
                 <div class="cal-dates">`;
 
@@ -485,7 +483,7 @@
 
     // --- LOGIKA MODAL TRANSACTION ---
     function openTransactionModal() {
-        document.getElementById('transactionModal').style.display = 'block';
+        document.getElementById('transactionModal').style.display = 'flex'; // Changed from block to flex
         setTransType('Expense', document.querySelector('.type-btn.expense')); 
         backToTransaction(); // Reset view to form
     }
@@ -576,20 +574,19 @@
         return true;
     }
 
-    function toggleBalance() {
-        const el = document.getElementById('balanceValue');
-        const icon = document.getElementById('eyeIcon');
-        const real = el.getAttribute('data-val') || el.innerText;
-        if(!el.getAttribute('data-val')) el.setAttribute('data-val', real);
-        if(el.innerText.includes('*')) { el.innerText = real; icon.className = 'fas fa-eye'; }
-        else { el.innerText = '********'; icon.className = 'fas fa-eye-slash'; }
+    // --- CHART LOGIC ---
+    function updateCharts() {
+        const period = document.getElementById('chartPeriod').value;
+        // Logic update chart bulanan/tahunan (simplifikasi)
+        // Di sini Anda bisa menambahkan logika fetch data baru jika perlu
+        console.log("Switching to " + period);
     }
-
-    // --- INISIALISASI ---
+    
+    // Init Pie Chart
     document.addEventListener('DOMContentLoaded', () => {
         renderAllCalendars();
         
-        // Dropdown Wallet Logic
+        // Setup Wallet Custom Dropdown
         const wSelect = document.getElementById('walletSelect');
         if (wSelect) {
             const trigger = wSelect.querySelector('.custom-select__trigger');
@@ -598,25 +595,31 @@
             wSelect.querySelectorAll('.custom-option').forEach(opt => {
                 opt.addEventListener('click', function() {
                     wSelect.classList.remove('open');
-                    const html = this.innerHTML;
+                    const html = this.innerHTML; // Copy content (icon + text + balance)
                     wSelect.querySelector('.trigger-content').innerHTML = html;
                     document.getElementById('selectedTransWalletId').value = this.dataset.value;
                 });
             });
+            // Close when click outside
+            window.addEventListener('click', function(e) {
+                if (!wSelect.contains(e.target)) wSelect.classList.remove('open');
+            });
         }
+
+        // --- RESTORED CHART RENDERING ---
         
-        // Chart Update Logic (Placeholder)
-        const updateCharts = () => {
-            console.log('Update chart period');
-        };
-        const periodSelect = document.getElementById('chartPeriod');
-        if(periodSelect) periodSelect.addEventListener('change', updateCharts);
-        
-        // Render Pie Chart Initial
+        // 1. PIE CHART (Category Ranking)
         const ctxPie = document.getElementById('categoryPieChart');
-        if(ctxPie && allTransactions.length > 0) {
-             const expenseByCategory = {}; let totalExp = 0;
-             allTransactions.forEach(t => { if(t.type === 'Expense') { expenseByCategory[t.category] = (expenseByCategory[t.category] || 0) + t.amount; totalExp += t.amount; } });
+        if (ctxPie && allTransactions.length > 0) {
+             const expenseByCategory = {}; 
+             let totalExp = 0;
+             allTransactions.forEach(t => { 
+                 if(t.type === 'Expense') { 
+                     expenseByCategory[t.category] = (expenseByCategory[t.category] || 0) + t.amount; 
+                     totalExp += t.amount; 
+                 } 
+             });
+             
              const sortedCats = Object.keys(expenseByCategory).sort((a,b) => expenseByCategory[b] - expenseByCategory[a]);
              const pieData = sortedCats.map(k => expenseByCategory[k]);
              const pieColors = ['#59239C', '#7E3FCE', '#A855F7', '#C4B5FD', '#E9D5FF'];
@@ -629,19 +632,28 @@
              
              const legendCont = document.getElementById('sideLegend');
              const barsCont = document.getElementById('bottomBars');
-             legendCont.innerHTML = ''; barsCont.innerHTML = '';
-             
-             sortedCats.forEach((cat, i) => {
-                const pct = Math.round(expenseByCategory[cat] / totalExp * 100) || 0;
-                const color = pieColors[i%pieColors.length];
-                legendCont.innerHTML += `<div class="side-legend-item"><div class="legend-color-dot" style="background:${color}"></div><div class="legend-text">${cat}</div></div>`;
-                barsCont.innerHTML += `<div class="bar-item"><div class="bar-info"><span class="bar-cat-name">${cat}</span><span class="bar-cat-percent">${pct}%</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%; background:${color}"></div></div></div>`;
-            });
+             if(legendCont && barsCont) {
+                 legendCont.innerHTML = ''; barsCont.innerHTML = '';
+                 
+                 sortedCats.forEach((cat, i) => {
+                    const pct = totalExp > 0 ? Math.round(expenseByCategory[cat] / totalExp * 100) : 0;
+                    const color = pieColors[i%pieColors.length];
+                    
+                    // Limit to top 3 for legend to fit card
+                    if (i < 3) {
+                        legendCont.innerHTML += `<div class="side-legend-item"><div class="legend-color-dot" style="background:${color}"></div><div class="legend-text">${cat}</div></div>`;
+                    }
+                    // Bars for all or top 5
+                    if (i < 4) {
+                        barsCont.innerHTML += `<div class="bar-item"><div class="bar-info"><span class="bar-cat-name">${cat}</span><span class="bar-cat-percent">${pct}%</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%; background:${color}"></div></div></div>`;
+                    }
+                });
+             }
         }
-        
-        // Bar Chart Initial
+
+        // 2. BAR CHART (Expense Statistics)
         const ctxBar = document.getElementById('expenseBarChart');
-        if(ctxBar) {
+        if (ctxBar) {
              const barData = yearlyData.length > 0 ? yearlyData : [0,0,0,0,0,0,0,0,0,0,0,0];
              new Chart(ctxBar, {
                  type: 'bar',
@@ -651,7 +663,8 @@
                          label: 'Expenses',
                          data: barData,
                          backgroundColor: '#59239C',
-                         borderRadius: 5
+                         borderRadius: 5,
+                         barThickness: 10
                      }]
                  },
                  options: {
@@ -659,8 +672,8 @@
                      maintainAspectRatio: false,
                      plugins: { legend: { display: false } },
                      scales: {
-                         y: { beginAtZero: true, grid: { borderDash: [5, 5] } },
-                         x: { grid: { display: false } }
+                         y: { beginAtZero: true, grid: { borderDash: [5, 5] }, ticks: { display: false } }, // Hide Y labels for cleaner look in small card
+                         x: { grid: { display: false }, ticks: { font: { size: 9 } } }
                      }
                  }
              });
