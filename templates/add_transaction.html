@@ -2,242 +2,302 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Add Transaction - MyDuit</title>
+    
+    <!-- Link Global Style -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="icon" type="image/x-icon" href="/static/LogoMain.png">
     
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Poppins', sans-serif;
-        }
-
+        /* --- PAGE LAYOUT: MODAL OVERLAY STYLE --- */
         body {
-            background-color: #f0f2f5;
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
+            background-color: #f0f2f5; 
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; margin: 0;
+            background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)); 
+            backdrop-filter: blur(5px);
         }
 
-        /* Container Kartu Utama */
-        .transaction-card {
-            width: 100%;
-            max-width: 550px;
-            background-color: #fff;
-            border-radius: 20px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
+        .modal-container {
+            width: 100%; max-width: 500px; background: #fff;
+            border-radius: 30px; box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+            overflow: hidden; position: relative;
+            animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            max-height: 95vh; display: flex; flex-direction: column;
         }
+        @keyframes slideUp { from { transform: translateY(50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
-        /* Header Kartu (Gradient Ungu) */
-        .card-header {
-            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
-            padding: 30px;
-            text-align: center;
-            color: white;
+        /* HEADER */
+        .modal-header {
+            padding: 20px 30px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f0f0f0;
         }
+        .modal-title { font-size: 18px; font-weight: 700; color: var(--text-dark); }
+        .close-btn { font-size: 24px; color: var(--text-grey); cursor: pointer; text-decoration: none; }
 
-        .card-header h2 {
-            font-size: 24px;
-            font-weight: 700;
-            margin-bottom: 5px;
-        }
+        /* BODY SCROLLABLE */
+        .modal-body { padding: 30px; overflow-y: auto; }
 
-        .card-header p {
-            font-size: 14px;
-            opacity: 0.9;
+        /* --- 1. TYPE SELECTOR --- */
+        .type-toggle-container {
+            background: #f4f7fe; border-radius: 15px; padding: 5px;
+            display: flex; margin-bottom: 30px;
         }
+        .type-btn {
+            flex: 1; border: none; background: transparent; padding: 12px;
+            border-radius: 12px; font-family: 'Poppins'; font-weight: 600;
+            color: var(--text-grey); cursor: pointer; transition: 0.3s;
+        }
+        .type-btn.active.expense { background: #fff; color: var(--danger-red); box-shadow: 0 4px 10px rgba(227, 26, 26, 0.1); }
+        .type-btn.active.income { background: #fff; color: var(--success-green); box-shadow: 0 4px 10px rgba(5, 205, 153, 0.1); }
 
-        /* Body Kartu (Formulir) */
-        .card-body {
-            padding: 40px;
+        /* --- 4. NOMINAL (AMOUNT) --- */
+        .amount-wrapper { margin-bottom: 30px; }
+        .amount-label { font-size: 12px; color: var(--text-grey); margin-bottom: 5px; display: block; }
+        .amount-input-group { display: flex; align-items: baseline; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .currency { font-size: 24px; font-weight: 600; color: var(--text-dark); margin-right: 10px; }
+        .big-amount-input {
+            width: 100%; border: none; outline: none; font-size: 36px; font-weight: 700; color: var(--text-dark);
+            font-family: 'Poppins'; background: transparent;
         }
+        .big-amount-input::placeholder { color: #e0e0e0; }
 
-        .form-group {
-            margin-bottom: 20px;
+        /* --- 3. SOURCE (WALLET) --- */
+        .form-section { margin-bottom: 30px; }
+        .section-label { font-size: 14px; font-weight: 600; color: var(--text-dark); margin-bottom: 15px; }
+
+        .wallet-select-trigger {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 15px; border: 1px solid #eee; border-radius: 15px; cursor: pointer;
+            transition: 0.2s;
         }
+        .wallet-select-trigger:hover { border-color: var(--primary-color); background: #f9f9fd; }
         
-        label {
-            display: block;
-            margin-bottom: 8px;
-            color: #555;
-            font-size: 14px;
-            font-weight: 600;
-        }
+        .selected-wallet-info { display: flex; align-items: center; gap: 15px; }
+        .w-icon-box { width: 40px; height: 40px; border-radius: 10px; background: #f4f7fe; display: flex; align-items: center; justify-content: center; font-size: 20px; color: var(--primary-color); }
+        .w-icon-box img { width: 100%; height: 100%; object-fit: contain; }
+        .w-details h4 { font-size: 14px; font-weight: 600; margin: 0; color: var(--text-dark); }
+        .w-details p { font-size: 12px; color: var(--text-grey); margin: 0; }
+        .w-arrow { color: var(--text-grey); }
 
-        .form-control {
-            width: 100%;
-            padding: 12px 15px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            outline: none;
-            transition: all 0.3s;
-            font-size: 14px;
-            background-color: #f9f9f9;
+        .wallet-options { 
+            display: none; position: absolute; background: white; width: 88%; z-index: 10;
+            border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border: 1px solid #eee;
+            margin-top: 5px; max-height: 200px; overflow-y: auto;
         }
-        
-        .form-control:focus {
-            border-color: #6a11cb;
-            background-color: #fff;
-            box-shadow: 0 0 0 3px rgba(106, 17, 203, 0.1);
-        }
+        .wallet-option { display: flex; align-items: center; gap: 15px; padding: 15px; cursor: pointer; border-bottom: 1px solid #f9f9f9; }
+        .wallet-option:hover { background: #f4f7fe; }
+        .wallet-options.show { display: block; }
 
-        select.form-control {
-            cursor: pointer;
+        /* --- 2. CATEGORIES (GRID) --- */
+        .category-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .cat-item { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; }
+        .cat-circle {
+            width: 60px; height: 60px; border-radius: 50%; background: #f4f7fe;
+            display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--text-grey);
+            transition: 0.2s; border: 2px solid transparent;
         }
-        
-        textarea.form-control {
-            resize: vertical;
-            min-height: 100px;
+        .cat-name { font-size: 11px; color: var(--text-grey); text-align: center; }
+        .cat-input:checked + .cat-circle {
+            background: #fff; border-color: var(--primary-color); color: var(--primary-color);
+            box-shadow: 0 5px 15px rgba(89, 35, 156, 0.2);
         }
+        .cat-input:checked ~ .cat-name { color: var(--primary-color); font-weight: 600; }
+        .cat-input { display: none; }
+        .add-cat-btn .cat-circle { border: 2px dashed #ccc; color: #ccc; }
+        .add-cat-btn:hover .cat-circle { border-color: var(--primary-color); color: var(--primary-color); }
 
-        /* Styling Tombol */
-        .btn-group {
-            display: flex;
-            gap: 15px;
-            margin-top: 30px;
+        /* --- ADD CATEGORY FORM --- */
+        .new-category-form { display: none; background: #f9f9fd; padding: 20px; border-radius: 20px; margin-top: 20px; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .icon-picker { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; margin-top: 10px; }
+        .icon-opt { 
+            width: 40px; height: 40px; border-radius: 10px; background: white; border: 1px solid #eee;
+            display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
         }
+        .icon-opt.selected { background: var(--primary-color); color: white; border-color: var(--primary-color); }
 
-        .btn {
-            flex: 1;
-            padding: 14px;
-            border: none;
-            border-radius: 10px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.3s, transform 0.2s;
-            text-align: center;
-            text-decoration: none;
-            font-size: 14px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 8px;
+        /* FOOTER */
+        .modal-footer { padding: 20px 30px; border-top: 1px solid #f0f0f0; display: flex; gap: 15px; }
+        .btn-save {
+            flex: 1; background: var(--primary-color); color: white; border: none; padding: 15px;
+            border-radius: 15px; font-size: 16px; font-weight: 600; cursor: pointer; box-shadow: 0 10px 20px rgba(89, 35, 156, 0.3);
         }
-
-        .btn-primary {
-            background-color: #6a11cb;
-            color: #fff;
-            box-shadow: 0 4px 15px rgba(106, 17, 203, 0.2);
-        }
-
-        .btn-primary:hover {
-            background-color: #5a0eb5;
-            transform: translateY(-2px);
-        }
-
-        .btn-secondary {
-            background-color: #f1f3f5;
-            color: #495057;
-        }
-
-        .btn-secondary:hover {
-            background-color: #e9ecef;
-            color: #212529;
-        }
-        
-        .input-icon-wrapper {
-            position: relative;
-        }
-        
-        .input-icon-wrapper i {
-            position: absolute;
-            top: 50%;
-            left: 15px;
-            transform: translateY(-50%);
-            color: #aaa;
-        }
-        
-        .input-with-icon {
-            padding-left: 40px;
-        }
-        
-        /* Link kecil untuk create category */
-        .helper-link {
-            font-size: 12px; 
-            margin-top: 5px; 
-            text-align: right;
-            display: block;
-        }
-        .helper-link a {
-            color: #6a11cb; 
-            text-decoration: none;
-        }
-        .helper-link a:hover {
-            text-decoration: underline;
-        }
-
+        .form-control { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 10px; outline: none; margin-top: 5px;}
+        textarea.form-control { font-family: 'Poppins', sans-serif; resize: vertical; min-height: 80px; }
     </style>
 </head>
 <body>
 
-    <div class="transaction-card">
-        <div class="card-header">
-            <h2>Add New Transaction</h2>
-            <p>Enter the details of your income or expense</p>
+<div class="modal-container">
+    <form method="POST" id="transactionForm" onsubmit="return validateForm()">
+        
+        <!-- HEADER -->
+        <div class="modal-header">
+            <span class="modal-title">Add Transaction</span>
+            <a href="/dashboard" class="close-btn">&times;</a>
         </div>
 
-        <div class="card-body">
-            <form method="POST">
+        <div class="modal-body">
+            
+            <!-- 1. TYPE SELECTOR -->
+            <div class="type-toggle-container">
+                <button type="button" class="type-btn active expense" onclick="setType('Expense', this)">Expense</button>
+                <button type="button" class="type-btn" onclick="setType('Income', this)">Income</button>
+                <input type="hidden" name="type" id="typeInput" value="Expense">
+            </div>
+
+            <!-- 2. NOMINAL -->
+            <div class="amount-wrapper">
+                <label class="amount-label">Amount</label>
+                <div class="amount-input-group">
+                    <span class="currency">Rp</span>
+                    <input type="number" name="amount" class="big-amount-input" placeholder="0" required autofocus>
+                </div>
+            </div>
+
+            <!-- 3. SOURCE (WALLET) -->
+            <div class="form-section">
+                <div class="section-label">Source Account</div>
                 
-                <div class="form-group">
-                    <label>Category</label>
-                    <div class="input-icon-wrapper">
-                        <i class="fas fa-list"></i>
-                        <select name="category_id" class="form-control input-with-icon" required>
-                            <option value="" disabled selected>-- Select Category --</option>
-                            {% for cat in categories %}
-                                <option value="{{ cat['category_id'] }}">
-                                    {{ '🔴' if cat['type'] == 'Expense' else '🟢' }} {{ cat['category_name'] }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <span class="helper-link">
-                        Category missing? <a href="/categories">Create new</a>
-                    </span>
-                </div>
-
-                <div class="form-group">
-                    <label>Transaction Name</label>
-                    <div class="input-icon-wrapper">
-                        <i class="fas fa-tag"></i>
-                        <input type="text" name="name" class="form-control input-with-icon" placeholder="e.g. Monthly Salary, Groceries" required>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label>Amount (Rp)</label>
-                    <div class="input-icon-wrapper">
-                        <i class="fas fa-coins"></i>
-                        <input type="number" name="amount" class="form-control input-with-icon" placeholder="0" step="0.01" required>
-                    </div>
-                </div>
+                <input type="hidden" name="wallet_id" id="selectedWalletId" required>
                 
-                <div class="form-group">
-                    <label>Notes (Optional)</label>
-                    <textarea name="notes" class="form-control" placeholder="Add any additional details here..."></textarea>
+                <div class="wallet-select-trigger" onclick="toggleWalletOptions()">
+                    <div class="selected-wallet-info" id="walletDisplay">
+                        <div class="w-icon-box"><i class="fas fa-wallet"></i></div>
+                        <div class="w-details">
+                            <h4>Select Wallet</h4>
+                            <p>Balance: -</p>
+                        </div>
+                    </div>
+                    <i class="fas fa-chevron-down w-arrow"></i>
                 </div>
 
-                <div class="btn-group">
-                    <a href="/dashboard" class="btn btn-secondary">
-                        <i class="fas fa-arrow-left"></i> Cancel
-                    </a>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fas fa-save"></i> Save Transaction
-                    </button>
+                <div class="wallet-options" id="walletOptions">
+                    {% if wallets %}
+                        {% for w in wallets %}
+                        <!-- Using Data Attributes for Safety -->
+                        <div class="wallet-option" 
+                             data-id="{{ w.wallet_id }}" 
+                             data-name="{{ w.wallet_name }}" 
+                             data-balance="{{ w.current_balance }}"
+                             onclick="selectWalletFromData(this)">
+                            
+                            <div class="w-icon-box">
+                                {% if 'BCA' in w.wallet_name.upper() %} <img src="{{ url_for('static', filename='bca-icon.png') }}">
+                                {% elif 'GOPAY' in w.wallet_name.upper() %} <img src="{{ url_for('static', filename='gopay-icon.jpg') }}">
+                                {% else %} <i class="fas fa-wallet"></i> {% endif %}
+                            </div>
+                            <div class="w-details">
+                                <h4>{{ w.wallet_name }}</h4>
+                                <p>Rp{{ "{:,.0f}".format(w.current_balance) }}</p>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="wallet-option" style="cursor: default;"><p>No wallets found. <a href="/wallet">Add one</a></p></div>
+                    {% endif %}
                 </div>
-            </form>
+            </div>
+
+            <!-- 4. CATEGORIES -->
+            <div class="form-section">
+                <div class="section-label">Category</div>
+                
+                <div class="category-grid" id="categoryGrid">
+                    {% for cat in categories %}
+                    <label class="cat-item">
+                        <input type="radio" name="category_id" value="{{ cat.category_id }}" class="cat-input" required>
+                        <div class="cat-circle">
+                            <i class="{{ cat.icon_class }}"></i>
+                        </div>
+                        <span class="cat-name">{{ cat.category_name }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <!-- 5. Name/Description -->
+             <div class="form-group">
+                <label class="section-label">Title</label>
+                <input type="text" name="name" class="form-control" placeholder="Transaction Title (e.g. Lunch)" required>
+            </div>
+
+            <!-- 6. NOTES (Field ini Wajib ada untuk mencegah KeyError di backend) -->
+            <div class="form-group">
+                <label class="section-label">Notes (Optional)</label>
+                <textarea name="notes" class="form-control" placeholder="Add additional details..." rows="2"></textarea>
+            </div>
+
         </div>
-    </div>
+
+        <!-- FOOTER -->
+        <div class="modal-footer">
+            <button type="submit" class="btn-save">Save Transaction</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    // 1. TYPE SELECTOR
+    function setType(type, btn) {
+        document.getElementById('typeInput').value = type;
+        document.querySelectorAll('.type-btn').forEach(b => {
+            b.classList.remove('active', 'expense', 'income');
+        });
+        btn.classList.add('active');
+        if(type === 'Expense') btn.classList.add('expense');
+        else btn.classList.add('income');
+    }
+
+    // 2. WALLET SELECTION (Robust)
+    function toggleWalletOptions() {
+        document.getElementById('walletOptions').classList.toggle('show');
+    }
+
+    function selectWalletFromData(element) {
+        const id = element.getAttribute('data-id');
+        const name = element.getAttribute('data-name');
+        const balance = element.getAttribute('data-balance');
+        
+        document.getElementById('selectedWalletId').value = id;
+        
+        // Clone icon
+        const iconOriginal = element.querySelector('.w-icon-box').innerHTML;
+        
+        const display = document.getElementById('walletDisplay');
+        const fmtBalance = new Intl.NumberFormat('id-ID').format(balance);
+        
+        display.innerHTML = `
+            <div class="w-icon-box">${iconOriginal}</div>
+            <div class="w-details">
+                <h4>${name}</h4>
+                <p>Rp${fmtBalance}</p>
+            </div>
+        `;
+        
+        document.getElementById('walletOptions').classList.remove('show');
+    }
+
+    // Close Dropdown when clicking outside
+    window.addEventListener('click', function(e) {
+        if (!e.target.closest('.wallet-select-trigger') && !e.target.closest('.wallet-options')) {
+            document.getElementById('walletOptions').classList.remove('show');
+        }
+    });
+
+    // 3. FORM VALIDATION (Optional but good)
+    function validateForm() {
+        const walletId = document.getElementById('selectedWalletId').value;
+        if (!walletId) {
+            alert("Please select a wallet!");
+            return false;
+        }
+        return true;
+    }
+</script>
 
 </body>
 </html>

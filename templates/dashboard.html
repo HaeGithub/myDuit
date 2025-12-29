@@ -2,293 +2,670 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Dashboard - MyDuit</title>
+    
+    <!-- Link Global Style -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/x-icon" href="/static/LogoMain.png">
-    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- CSS KHUSUS DASHBOARD -->
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Poppins', sans-serif;
-        }
-
-        body {
-            background-color: #f0f2f5;
-            min-height: 100vh;
-            padding: 40px;
-            display: flex;
-            justify-content: center;
-        }
-
-        .dashboard-container {
-            width: 100%;
-            max-width: 1100px;
-            background-color: #fff;
-            border-radius: 20px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-        }
-
-        /* HEADER */
-        .dashboard-header {
-            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
-            padding: 30px 50px;
-            color: white;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .header-left h2 { font-size: 24px; font-weight: 700; }
-        .header-left p { font-size: 14px; opacity: 0.9; }
-
-        .header-right {
-            display: flex;
-            align-items: center;
-            gap: 15px; /* Jarak antar tombol di header */
-        }
-
-        /* Link Navigasi Baru (Categories & Budget) */
-        .nav-link {
-            color: rgba(255, 255, 255, 0.9);
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: 500;
-            transition: color 0.3s;
-        }
-        .nav-link:hover {
-            color: #fff;
-            text-decoration: underline;
-        }
-
-        .btn-logout {
-            background-color: rgba(255, 255, 255, 0.2);
-            color: white;
-            padding: 8px 15px;
-            text-decoration: none;
-            border-radius: 5px;
-            font-size: 14px;
-            font-weight: 500;
-            transition: background 0.3s;
-            border: 1px solid rgba(255, 255, 255, 0.4);
-            margin-left: 10px;
-        }
-
-        .btn-logout:hover { background-color: rgba(255, 255, 255, 0.4); }
-
-        /* CONTENT */
-        .dashboard-content { padding: 50px; }
-
-        /* ALERT MESSAGE */
-        .alert {
-            padding: 15px;
-            margin-bottom: 20px;
-            border-radius: 10px;
-            background-color: #d1e7dd;
-            color: #0f5132;
-            border: 1px solid #badbcc;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        /* BALANCE CARD */
-        .balance-card {
-            background-color: #fff;
-            margin-bottom: 40px;
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            padding-bottom: 20px;
-            border-bottom: 2px solid #f0f2f5;
-        }
-
-        .balance-info h3 { color: #666; font-size: 16px; font-weight: 500; margin-bottom: 5px; }
-        .balance-info h1 { color: #333; font-size: 42px; font-weight: 700; }
-
-        .btn-add {
-            background-color: #6a11cb;
-            color: white;
-            padding: 12px 25px;
-            text-decoration: none;
-            border-radius: 10px;
-            font-weight: 600;
-            box-shadow: 0 4px 15px rgba(106, 17, 203, 0.3);
-            transition: transform 0.2s, background 0.3s;
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .btn-add:hover { background-color: #5a0eb5; transform: translateY(-2px); }
-
-        /* TABLE */
-        .table-container { overflow-x: auto; }
-        .section-title { font-size: 18px; color: #333; font-weight: 600; margin-bottom: 20px; }
-
-        table { width: 100%; border-collapse: collapse; background-color: white; }
+        .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; align-items: start; }
         
-        th {
-            text-align: left; padding: 15px; background-color: #f8f9fa;
-            color: #666; font-weight: 600; font-size: 14px;
-            border-bottom: 2px solid #e9ecef;
-        }
-
-        td {
-            padding: 15px; border-bottom: 1px solid #eee;
-            color: #333; font-size: 15px; vertical-align: middle;
-        }
-
-        tr:last-child td { border-bottom: none; }
-        tr:hover { background-color: #f9f9f9; }
-
-        .badge { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; display: inline-block; }
-        .badge-income { background-color: #d1e7dd; color: #0f5132; }
-        .badge-expense { background-color: #f8d7da; color: #842029; }
-
-        .amount-income { color: #198754; font-weight: 600; }
-        .amount-expense { color: #dc3545; font-weight: 600; }
-
-        /* DELETE BUTTON STYLE */
-        .btn-delete {
-            background-color: transparent;
-            border: none;
-            color: #dc3545; /* Merah */
-            cursor: pointer;
-            font-size: 16px;
-            transition: color 0.2s, transform 0.2s;
-            padding: 5px;
-        }
+        /* --- STYLES KHUSUS MODAL BARU --- */
+        .modal-content { border-radius: 25px; padding: 0; overflow: hidden; max-width: 500px; border: none; }
+        .modal-body-custom { padding: 30px; max-height: 80vh; overflow-y: auto; }
+        .modal-header-custom { padding: 20px 30px; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; }
+        .modal-title-custom { font-size: 18px; font-weight: 700; color: var(--text-dark); }
         
-        .btn-delete:hover {
-            color: #a71d2a;
-            transform: scale(1.1);
-        }
+        /* Type Toggle */
+        .type-toggle-container { background: #f4f7fe; border-radius: 15px; padding: 5px; display: flex; margin-bottom: 25px; }
+        .type-btn { flex: 1; border: none; background: transparent; padding: 12px; border-radius: 12px; font-weight: 600; color: var(--text-grey); cursor: pointer; transition: 0.3s; }
+        .type-btn.active.expense { background: #fff; color: #e31a1a; box-shadow: 0 4px 10px rgba(227, 26, 26, 0.1); }
+        .type-btn.active.income { background: #fff; color: #05cd99; box-shadow: 0 4px 10px rgba(5, 205, 153, 0.1); }
 
-        @media (max-width: 768px) {
-            .balance-card { flex-direction: column; align-items: flex-start; gap: 20px; }
-            .dashboard-header { flex-direction: column; gap: 15px; text-align: center; }
-            .header-right { flex-direction: column; gap: 10px; }
+        /* Amount Input */
+        .amount-wrapper { margin-bottom: 25px; }
+        .amount-label { font-size: 12px; color: var(--text-grey); display: block; margin-bottom: 5px; }
+        .amount-input-group { display: flex; align-items: baseline; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .currency { font-size: 20px; font-weight: 600; color: var(--text-dark); margin-right: 10px; }
+        .big-amount-input { width: 100%; border: none; outline: none; font-size: 32px; font-weight: 700; color: var(--text-dark); background: transparent; font-family: 'Poppins'; }
+
+        /* Custom Wallet Dropdown */
+        .custom-select-wrapper { position: relative; user-select: none; margin-bottom: 20px; }
+        .custom-select { position: relative; display: flex; flex-direction: column; }
+        .custom-select__trigger {
+            position: relative; display: flex; align-items: center; justify-content: space-between;
+            padding: 15px; font-size: 14px; font-weight: 500; color: var(--text-dark);
+            background: #fff; border: 1px solid #eee; border-radius: 15px; cursor: pointer; transition: 0.2s;
+        }
+        .custom-select__trigger:hover { border-color: var(--primary-color); background: #f9f9fd; }
+        .custom-options {
+            position: absolute; display: block; top: 100%; left: 0; right: 0;
+            border: 1px solid #eee; border-radius: 15px; background: #fff;
+            transition: all 0.2s; opacity: 0; visibility: hidden; pointer-events: none; z-index: 100;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1); margin-top: 5px; max-height: 200px; overflow-y: auto;
+        }
+        .custom-select.open .custom-options { opacity: 1; visibility: visible; pointer-events: all; }
+        .custom-option { position: relative; display: block; padding: 12px 15px; font-size: 14px; color: var(--text-dark); cursor: pointer; border-bottom: 1px solid #f9f9f9; }
+        .custom-option:hover { background: #f4f7fe; }
+
+        /* Category Grid */
+        .category-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-top: 10px; }
+        .cat-item { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; position: relative; }
+        .cat-circle {
+            width: 55px; height: 55px; border-radius: 50%; background: #f4f7fe;
+            display: flex; align-items: center; justify-content: center; font-size: 20px;
+            color: var(--text-grey); transition: 0.2s; border: 2px solid transparent;
+        }
+        .cat-name { font-size: 11px; color: var(--text-grey); text-align: center; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cat-input:checked + .cat-circle {
+            background-color: currentColor !important; /* Ambil warna dari inline style color */
+            color: white !important; /* Icon jadi putih */
+            box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+        }
+        .cat-input:checked ~ .cat-name { color: var(--primary-color); font-weight: 600; }
+        .cat-input { display: none; }
+        
+        /* Add Category View Styles */
+        .icon-grid-selector { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 10px; background: #f9f9fd; border-radius: 15px; margin-bottom: 20px; }
+        .icon-opt {
+            width: 45px; height: 45px; background: #fff; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            color: var(--text-grey); cursor: pointer; transition: 0.2s; border: 1px solid #eee;
+        }
+        .icon-opt:hover { background: #eef2f6; }
+        .icon-opt.selected { background: var(--primary-color); color: white; border-color: var(--primary-color); }
+        
+        .color-picker-wrapper { display: flex; gap: 15px; align-items: center; margin-bottom: 20px; }
+        .color-preview { width: 50px; height: 50px; border-radius: 15px; border: none; cursor: pointer; }
+
+        @media (max-width: 900px) {
+            .chart-grid { display: flex; flex-direction: column; gap: 20px; }
+            .mobile-only { display: block !important; }
+            .modal-content { width: 95%; margin: 5% auto; }
         }
     </style>
-    
-    <script>
-        function confirmDelete(event) {
-            if(!confirm("Are you sure you want to delete this transaction? This action cannot be undone.")) {
-                event.preventDefault(); // Batalkan aksi jika user klik Cancel
-            }
-        }
-    </script>
 </head>
 <body>
 
-    <div class="dashboard-container">
-        <div class="dashboard-header">
-            <div class="header-left">
-                <h2>MyDuit</h2>
-                <p>Welcome back, <strong>{{ username }}</strong>!</p>
+    <!-- LEFT SIDEBAR -->
+    <aside class="left-sidebar">
+        <div class="profile-section">
+            <div class="profile-pic">
+                {% if user and user['profile_pic'] %}
+                    <img src="{{ url_for('static', filename=user['profile_pic']) }}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">
+                {% else %}
+                    {{ username[0].upper() }}
+                {% endif %}
             </div>
-            <div class="header-right">
-                <a href="/categories" class="nav-link"><i class="fas fa-tags"></i> Categories</a>
-                <a href="/budgets" class="nav-link"><i class="fas fa-wallet"></i> Budget</a>
-                
-                <a href="/logout" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            <div class="profile-name">{{ user['full_name'] if user and user['full_name'] else username }}</div>
+            <div class="profile-role">User Account</div>
+        </div>
+        <nav class="nav-menu">
+            <a href="/dashboard" class="nav-item active"><i class="fas fa-home"></i> <span>Home</span></a>
+            <a href="/wallet" class="nav-item"><i class="fas fa-wallet"></i> <span>Wallet</span></a>
+            <a href="/budgets" class="nav-item"><i class="fas fa-file-invoice"></i> <span>Report</span></a>
+            <a href="/profile" class="nav-item"><i class="fas fa-user"></i> <span>Profile</span></a>
+        </nav>
+    </aside>
+
+    <!-- MIDDLE CONTENT -->
+    <main class="middle-content">
+        <div class="header-welcome">
+            <h1>Financial Overview</h1>
+            <p>Here is your financial report summary.</p>
+        </div>
+
+        {% set ns = namespace(income=0, expense=0) %}
+        {% for t in transactions %}
+            {% if t['type'] == 'Income' %} {% set ns.income = ns.income + t['amount'] %}
+            {% else %} {% set ns.expense = ns.expense + t['amount'] %} {% endif %}
+        {% endfor %}
+
+        <div class="summary-section">
+            <div class="balance-card">
+                <div class="balance-top">
+                    <span class="balance-label">Total Balance</span>
+                    <button class="hide-btn" onclick="toggleBalance()"><i class="fas fa-eye" id="eyeIcon"></i></button>
+                </div>
+                <div class="balance-amount" id="balanceValue" data-val="Rp{{ '{:,.0f}'.format(balance) }}">
+                    {% if balance < 0 %} -Rp{{ "{:,.0f}".format(balance | abs) }}
+                    {% else %} Rp{{ "{:,.0f}".format(balance) }} {% endif %}
+                </div>
+            </div>
+            <div class="stats-stack">
+                <div class="stat-card">
+                    <div class="stat-info"><h4>Income</h4><h2>Rp{{ "{:,.0f}".format(ns.income) }}</h2></div>
+                    <div class="chart-icon chart-up"><i class="fas fa-chart-line"></i></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-info"><h4>Expense</h4><h2>Rp{{ "{:,.0f}".format(ns.expense) }}</h2></div>
+                    <div class="chart-icon chart-down"><i class="fas fa-chart-line"></i></div>
+                </div>
             </div>
         </div>
 
-        <div class="dashboard-content">
-            {% with messages = get_flashed_messages() %}
-                {% if messages %}
-                    <div class="alert">
-                        {{ messages[0] }}
-                        <i class="fas fa-check-circle"></i>
-                    </div>
-                {% endif %}
-            {% endwith %}
-
-            <div class="balance-card">
-                <div class="balance-info">
-                    <h3>Current Balance</h3>
-                    <h1>
-                        {% if balance < 0 %}
-                            -Rp{{ "{:,.2f}".format(balance | abs) }}
-                        {% else %}
-                            Rp{{ "{:,.2f}".format(balance) }}
-                        {% endif %}
-                    </h1>
-                </div>
-                <a href="/add_transaction" class="btn-add"><i class="fas fa-plus"></i> Add Transaction</a>
+        <div class="mobile-cal-section mobile-only" style="display: none;">
+            <div id="mobile-calendar-container"></div>
+            <div class="daily-section" style="margin-top: 20px;">
+                <h3>Transaction History <span class="selected-date" id="mobileSelectedDate">Today</span></h3>
+                <div class="trans-list" id="mobileDailyList"></div>
             </div>
+        </div>
 
-            <h4 class="section-title">Recent Transactions</h4>
-            
-            <div class="table-container">
-                {% if transactions %}
-                <table>
-                    <thead>
-                        <tr>
-                            <th width="15%">Date</th>
-                            <th width="20%">Category</th> <th width="20%">Description</th>
-                            <th width="10%">Type</th>
-                            <th width="15%">Amount</th>
-                            <th width="15%">Notes</th>
-                            <th width="5%" style="text-align: center;">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for t in transactions %}
-                        <tr>
-                            <td>{{ t['transaction_date'].strftime('%Y-%m-%d') }}</td>
-                            
-                            <td>
-                                {% if t['category_name'] %}
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <i class="{{ t['icon_class'] }}" style="color: #6a11cb;"></i>
-                                        <span>{{ t['category_name'] }}</span>
-                                    </div>
-                                {% else %}
-                                    <span style="color: #999; font-style: italic;">Uncategorized</span>
-                                {% endif %}
-                            </td>
-
-                            <td>{{ t['transaction_name'] }}</td>
-                            
-                            <td>
-                                <span class="badge {{ 'badge-income' if t['type'] == 'Income' else 'badge-expense' }}">
-                                    {{ t['type'] }}
-                                </span>
-                            </td>
-                            <td class="{{ 'amount-income' if t['type'] == 'Income' else 'amount-expense' }}">
-                                {{ '+' if t['type'] == 'Income' else '-' }} Rp{{ "{:,.2f}".format(t['amount']) }}
-                            </td>
-                            <td style="color: #777;">{{ t['notes'] }}</td>
-                            
-                            <td style="text-align: center;">
-                                <form action="{{ url_for('delete_transaction', transaction_id=t['transaction_id']) }}" method="POST" style="display:inline;">
-                                    <button type="submit" class="btn-delete" onclick="confirmDelete(event)" title="Delete Transaction">
-                                        <i class="fas fa-trash-alt"></i>
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-                {% else %}
-                    <div style="text-align: center; padding: 40px; color: #999;">
-                        <i class="fas fa-receipt" style="font-size: 40px; margin-bottom: 10px;"></i>
-                        <p>No transactions found. Start by adding one!</p>
+        <div class="chart-grid">
+            <a href="/budgets" class="category-ranking-card">
+                <div class="chart-card">
+                    <div class="ranking-header">
+                        <div class="ranking-title-group"><h3>Category Ranking</h3><p>Amount</p></div>
+                        <div class="arrow-icon-box"><i class="fas fa-arrow-right"></i></div>
                     </div>
-                {% endif %}
+                    <div class="ranking-top-section">
+                        <div class="pie-chart-container"><canvas id="categoryPieChart"></canvas></div>
+                        <div class="side-legend" id="sideLegend"></div>
+                    </div>
+                    <div class="ranking-bottom-section" id="bottomBars"></div>
+                </div>
+            </a>
+            <div class="chart-card chart-card-monthly">
+                <div class="bar-chart-card-content">
+                    <div class="bar-header-container">
+                        <h3 class="bar-title">Expense Statistics</h3>
+                        <select class="chart-filter-select" id="chartPeriod" onchange="updateCharts()">
+                            <option value="monthly">Monthly</option>
+                            <option value="yearly">Yearly</option>
+                        </select>
+                    </div>
+                    <div class="bar-chart-wrapper"><canvas id="expenseBarChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR -->
+    <aside class="right-sidebar">
+        <div id="desktop-calendar-container"></div>
+        <div class="daily-section">
+            <h3>Transaction History <span class="selected-date" id="desktopSelectedDate">Today</span></h3>
+            <div class="trans-list" id="desktopDailyList"></div>
+        </div>
+        <div class="fab-container">
+            <button class="fab-btn" onclick="openTransactionModal()"><i class="fas fa-plus"></i></button>
+        </div>
+    </aside>
+
+    <!-- MOBILE NAV -->
+    <nav class="mobile-bottom-nav">
+        <a href="/dashboard" class="mobile-nav-item active"><i class="fas fa-home"></i> <span>Home</span></a>
+        <a href="/wallet" class="mobile-nav-item"><i class="fas fa-wallet"></i> <span>Wallet</span></a>
+        <div class="mobile-fab-container">
+            <button class="mobile-fab" onclick="openTransactionModal()"><i class="fas fa-plus"></i></button>
+        </div>
+        <a href="/budgets" class="mobile-nav-item"><i class="fas fa-file-invoice"></i> <span>Report</span></a>
+        <a href="/profile" class="mobile-nav-item"><i class="fas fa-user"></i> <span>Profile</span></a>
+    </nav>
+
+    <!-- MODAL ADD TRANSACTION (NEW) -->
+    <div id="transactionModal" class="modal">
+        <div class="modal-content">
+            <!-- Header -->
+            <div class="modal-header-custom">
+                <span class="modal-title-custom" id="modalTitle">Add Transaction</span>
+                <span class="close" onclick="closeTransactionModal()" style="font-size:24px; cursor:pointer;">&times;</span>
+            </div>
+            
+            <div class="modal-body-custom">
+                
+                <!-- VIEW 1: TRANSACTION FORM -->
+                <div id="viewTransactionForm">
+                    <form method="POST" action="/add_transaction" id="addTransForm" onsubmit="return validateTransForm()">
+                        
+                        <!-- Type Switch -->
+                        <div class="type-toggle-container">
+                            <button type="button" class="type-btn active expense" onclick="setTransType('Expense', this)">Expense</button>
+                            <button type="button" class="type-btn" onclick="setTransType('Income', this)">Income</button>
+                            <input type="hidden" name="type" id="transTypeInput" value="Expense">
+                        </div>
+
+                        <!-- Amount -->
+                        <div class="amount-wrapper">
+                            <label class="amount-label">Amount</label>
+                            <div class="amount-input-group">
+                                <span class="currency">Rp</span>
+                                <input type="number" name="amount" class="big-amount-input" placeholder="0" required>
+                            </div>
+                        </div>
+
+                        <!-- Wallet Dropdown -->
+                        <div class="form-group" style="position: relative;">
+                            <label class="section-label">Source Account</label>
+                            <input type="hidden" name="wallet_id" id="selectedTransWalletId" required>
+                            
+                            <div class="custom-select-wrapper">
+                                <div class="custom-select" id="walletSelect">
+                                    <div class="custom-select__trigger">
+                                        <span class="trigger-content">Select Wallet</span>
+                                        <div class="arrow"></div>
+                                    </div>
+                                    <div class="custom-options">
+                                        {% if wallets %}
+                                            {% for w in wallets %}
+                                            <div class="custom-option" data-value="{{ w.wallet_id }}">
+                                                <div style="display:flex; align-items:center; gap:12px; width:100%;">
+                                                    <div style="width:35px; height:35px; background:#f4f7fe; border-radius:10px; display:flex; align-items:center; justify-content:center; color:var(--primary-color); font-size: 18px;">
+                                                        {% if 'BCA' in w.wallet_name.upper() %} <img src="{{ url_for('static', filename='bca-icon.png') }}" style="width:100%; height:100%; object-fit:contain;">
+                                                        {% elif 'GOPAY' in w.wallet_name.upper() %} <img src="{{ url_for('static', filename='gopay-icon.jpg') }}" style="width:100%; height:100%; object-fit:contain;">
+                                                        {% else %} <i class="fas fa-wallet"></i> {% endif %}
+                                                    </div>
+                                                    <div style="flex:1;">
+                                                        <div style="font-size:14px; font-weight:600; color:var(--text-dark);">{{ w.wallet_name }}</div>
+                                                        <div style="font-size:11px; color:var(--text-grey);">Rp{{ "{:,.0f}".format(w.current_balance) }}</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            {% endfor %}
+                                        {% else %}
+                                            <div class="custom-option">No wallets found</div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Category Grid -->
+                        <div class="form-group">
+                            <label class="section-label">Category</label>
+                            <div class="category-grid" id="categoryGridList">
+                                {% for cat in categories %}
+                                <label class="cat-item cat-type-{{ cat.type }}" style="display: {{ 'flex' if cat.type == 'Expense' else 'none' }};">
+                                    <input type="radio" name="category_id" value="{{ cat.category_id }}" class="cat-input" required>
+                                    <div class="cat-circle" style="color: {{ cat.color_code or '#59239C' }}; border-color: transparent;">
+                                        <i class="{{ cat.icon_class }}"></i>
+                                    </div>
+                                    <span class="cat-name">{{ cat.category_name }}</span>
+                                </label>
+                                {% endfor %}
+
+                                <!-- Add Button -->
+                                <div class="cat-item" onclick="switchToCreateCategory()" style="cursor: pointer;">
+                                    <div class="cat-circle" style="border: 2px dashed #ccc; color: #ccc;">
+                                        <i class="fas fa-plus"></i>
+                                    </div>
+                                    <span class="cat-name">Add</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 20px;">
+                            <label class="section-label">Transaction Title</label>
+                            <input type="text" name="name" class="form-control" placeholder="e.g. Lunch" required>
+                        </div>
+
+                        <button type="submit" class="btn-submit" style="margin-top:25px;">Save Transaction</button>
+                    </form>
+                </div>
+
+                <!-- VIEW 2: ADD CATEGORY FORM -->
+                <div id="viewAddCategory" style="display: none;">
+                    <div class="form-group">
+                        <label class="section-label">Category Name</label>
+                        <input type="text" id="newCatName" class="form-control" placeholder="e.g. Netflix, Gym">
+                    </div>
+
+                    <div class="form-group" style="margin-top: 20px;">
+                        <label class="section-label">Select Icon</label>
+                        <div class="icon-grid-selector">
+                            <div class="icon-opt selected" onclick="selectIcon(this, 'fas fa-utensils')"><i class="fas fa-utensils"></i></div>
+                            <div class="icon-opt" onclick="selectIcon(this, 'fas fa-shopping-bag')"><i class="fas fa-shopping-bag"></i></div>
+                            <div class="icon-opt" onclick="selectIcon(this, 'fas fa-bus')"><i class="fas fa-bus"></i></div>
+                            <div class="icon-opt" onclick="selectIcon(this, 'fas fa-gamepad')"><i class="fas fa-gamepad"></i></div>
+                            <div class="icon-opt" onclick="selectIcon(this, 'fas fa-heartbeat')"><i class="fas fa-heartbeat"></i></div>
+                            <div class="icon-opt" onclick="selectIcon(this, 'fas fa-graduation-cap')"><i class="fas fa-graduation-cap"></i></div>
+                            <div class="icon-opt" onclick="selectIcon(this, 'fas fa-cat')"><i class="fas fa-cat"></i></div>
+                            <div class="icon-opt" onclick="selectIcon(this, 'fas fa-coffee')"><i class="fas fa-coffee"></i></div>
+                            <div class="icon-opt" onclick="selectIcon(this, 'fas fa-plane')"><i class="fas fa-plane"></i></div>
+                            <div class="icon-opt" onclick="selectIcon(this, 'fas fa-wifi')"><i class="fas fa-wifi"></i></div>
+                        </div>
+                        <input type="hidden" id="newCatIcon" value="fas fa-utensils">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="section-label">Select Color</label>
+                        <div class="color-picker-wrapper">
+                            <input type="color" id="newCatColor" value="#59239C" class="color-preview">
+                            <span style="font-size: 12px; color: #888;">Click to pick color</span>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 10px; margin-top: 30px;">
+                        <button type="button" class="btn-submit" onclick="backToTransaction()" style="background: #eee; color: #333;">Cancel</button>
+                        <button type="button" class="btn-submit" onclick="saveNewCategory()">Create Category</button>
+                    </div>
+                </div>
+
             </div>
         </div>
     </div>
 
+    <!-- JAVASCRIPT LOGIC -->
+    <script type="application/json" id="transactionData">
+    [
+        {% for t in transactions %}
+        {
+            "id": {{ t['transaction_id'] }},
+            "name": "{{ t['transaction_name'] }}",
+            "type": "{{ t['type'] }}",
+            "category": "{{ t['category_name'] or 'Uncategorized' }}",
+            "icon": "{{ t['icon_class'] or 'fas fa-wallet' }}",
+            "amount": {{ t['amount'] }},
+            "date": "{{ t['transaction_date'].strftime('%Y-%m-%d') }}"
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+    ]
+    </script>
+    <script type="application/json" id="yearlyExpenses">{{ yearly_expenses | tojson }}</script>
+
+    <script>
+    // --- DATA GLOBAL ---
+    let allTransactions = [];
+    let yearlyData = [];
+
+    try {
+        allTransactions = JSON.parse(document.getElementById('transactionData').textContent);
+        yearlyData = JSON.parse(document.getElementById('yearlyExpenses').textContent);
+    } catch(e) { console.error("Data error", e); }
+
+    // --- LOGIKA KALENDER ---
+    let currentViewDate = new Date();
+
+    function changeMonth(offset) {
+        currentViewDate.setMonth(currentViewDate.getMonth() + offset);
+        renderAllCalendars();
+    }
+
+    function renderAllCalendars() {
+        renderCalendar('desktop-calendar-container', 'desktopDailyList', 'desktopSelectedDate');
+        if(window.innerWidth <= 900) {
+            renderCalendar('mobile-calendar-container', 'mobileDailyList', 'mobileSelectedDate');
+        }
+    }
+
+    function renderCalendar(containerId, listId, titleId) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+
+        const year = currentViewDate.getFullYear();
+        const month = currentViewDate.getMonth();
+        // Gunakan nama bulan Inggris
+        const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        
+        const firstDay = new Date(year, month, 1).getDay();
+        const lastDate = new Date(year, month + 1, 0).getDate();
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        let html = `
+            <div class="calendar-widget">
+                <div class="cal-header">
+                    <span class="month-label">${months[month]} ${year}</span>
+                    <div class="cal-navs">
+                        <i class="fas fa-chevron-left" onclick="changeMonth(-1)"></i>
+                        <i class="fas fa-chevron-right" onclick="changeMonth(1)"></i>
+                    </div>
+                </div>
+                <!-- Hari Inggris (S M T W T F S) -->
+                <div class="cal-days">
+                    <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+                </div>
+                <div class="cal-dates">`;
+
+        // Empty spaces for first week
+        for (let i = 0; i < firstDay; i++) {
+            html += `<div class="date-num empty"></div>`;
+        }
+
+        // Days of the month
+        for (let i = 1; i <= lastDate; i++) {
+            const dStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+            const isToday = dStr === todayStr ? 'today' : '';
+            const hasTrans = allTransactions.some(t => t.date === dStr) ? 'active' : '';
+            html += `<div class="date-num ${isToday} ${hasTrans}" onclick="loadTrans('${dStr}', '${listId}', '${titleId}', this)">${i}</div>`;
+        }
+
+        html += `</div></div>`;
+        container.innerHTML = html;
+
+        // Load today's transaction by default if in current month
+        if (month === new Date().getMonth() && year === new Date().getFullYear()) {
+            loadTrans(todayStr, listId, titleId);
+        }
+    }
+
+    function loadTrans(date, listId, titleId, el) {
+        const list = document.getElementById(listId);
+        const title = document.getElementById(titleId);
+        if (!list) return;
+
+        if (el) {
+            const parent = el.closest('.cal-dates');
+            parent.querySelectorAll('.date-num').forEach(d => d.style.border = 'none');
+            el.style.border = '2px solid var(--primary-color)';
+        }
+
+        if (title) title.innerText = date;
+
+        const filtered = allTransactions.filter(t => t.date === date);
+        if (filtered.length === 0) {
+            list.innerHTML = `<p style="text-align:center; padding:20px; color:#ccc;">Tidak ada transaksi.</p>`;
+            return;
+        }
+
+        list.innerHTML = filtered.map(t => `
+            <div class="trans-item">
+                <div class="t-left">
+                    <div class="t-icon"><i class="${t.icon}"></i></div>
+                    <div class="t-info"><h4>${t.name}</h4><p>${t.category}</p></div>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="t-amount ${t.type === 'Income' ? 'inc' : 'exp'}">
+                        ${t.type === 'Income' ? '+' : '-'} Rp${new Intl.NumberFormat('id-ID').format(t.amount)}
+                    </div>
+                    <form action="/delete_transaction/${t.id}" method="POST" style="margin:0;">
+                        <button type="submit" onclick="return confirm('Hapus transaksi ini?')" style="background:none; border:none; color:#ff6b6b; cursor:pointer;"><i class="fas fa-trash"></i></button>
+                    </form>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    // --- LOGIKA MODAL TRANSACTION ---
+    function openTransactionModal() {
+        document.getElementById('transactionModal').style.display = 'block';
+        setTransType('Expense', document.querySelector('.type-btn.expense')); 
+        backToTransaction(); // Reset view to form
+    }
+
+    function closeTransactionModal() {
+        document.getElementById('transactionModal').style.display = 'none';
+    }
+
+    function setTransType(type, btn) {
+        document.getElementById('transTypeInput').value = type;
+        document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active', 'expense', 'income'));
+        btn.classList.add('active', type === 'Expense' ? 'expense' : 'income');
+
+        // Filter Category Grid
+        document.querySelectorAll('.cat-item').forEach(item => {
+            if (item.classList.contains('cat-type-' + type) || item.onclick) {
+                item.style.display = 'flex';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    }
+
+    // Modal View Switching (Add Category Logic)
+    function switchToCreateCategory() {
+        document.getElementById('viewTransactionForm').style.display = 'none';
+        document.getElementById('viewAddCategory').style.display = 'block';
+        document.getElementById('modalTitle').innerText = "Create Category";
+    }
+
+    function backToTransaction() {
+        document.getElementById('viewAddCategory').style.display = 'none';
+        document.getElementById('viewTransactionForm').style.display = 'block';
+        document.getElementById('modalTitle').innerText = "Add Transaction";
+    }
+
+    function selectIcon(el, iconClass) {
+        document.querySelectorAll('.icon-opt').forEach(i => i.classList.remove('selected'));
+        el.classList.add('selected');
+        document.getElementById('newCatIcon').value = iconClass;
+    }
+
+    function saveNewCategory() {
+        const name = document.getElementById('newCatName').value;
+        const type = document.getElementById('transTypeInput').value;
+        const icon = document.getElementById('newCatIcon').value;
+        const color = document.getElementById('newCatColor').value;
+
+        if(!name) { alert("Nama kategori harus diisi!"); return; }
+
+        // AJAX Call ke Server
+        fetch('/api/add_category_ajax', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ category_name: name, type: type, icon_class: icon, color_code: color })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === 'success') {
+                // Tambahkan elemen baru ke Grid
+                const grid = document.getElementById('categoryGridList');
+                const newItem = document.createElement('label');
+                newItem.className = `cat-item cat-type-${type}`;
+                newItem.style.display = 'flex';
+                newItem.innerHTML = `
+                    <input type="radio" name="category_id" value="${data.category_id}" class="cat-input" checked required>
+                    <div class="cat-circle" style="color: ${data.color}; border-color: transparent;">
+                        <i class="${data.icon}"></i>
+                    </div>
+                    <span class="cat-name">${data.name}</span>
+                `;
+                // Insert before "Add" button (last child)
+                grid.insertBefore(newItem, grid.lastElementChild);
+                
+                backToTransaction();
+            } else {
+                alert("Gagal menambah kategori: " + data.message);
+            }
+        });
+    }
+    
+    // Validate Form
+    function validateTransForm() {
+        if(!document.getElementById('selectedTransWalletId').value) {
+            alert("Silakan pilih dompet/sumber dana!");
+            return false;
+        }
+        return true;
+    }
+
+    function toggleBalance() {
+        const el = document.getElementById('balanceValue');
+        const icon = document.getElementById('eyeIcon');
+        const real = el.getAttribute('data-val') || el.innerText;
+        if(!el.getAttribute('data-val')) el.setAttribute('data-val', real);
+        if(el.innerText.includes('*')) { el.innerText = real; icon.className = 'fas fa-eye'; }
+        else { el.innerText = '********'; icon.className = 'fas fa-eye-slash'; }
+    }
+
+    // --- INISIALISASI ---
+    document.addEventListener('DOMContentLoaded', () => {
+        renderAllCalendars();
+        
+        // Dropdown Wallet Logic
+        const wSelect = document.getElementById('walletSelect');
+        if (wSelect) {
+            const trigger = wSelect.querySelector('.custom-select__trigger');
+            trigger.addEventListener('click', () => wSelect.classList.toggle('open'));
+            
+            wSelect.querySelectorAll('.custom-option').forEach(opt => {
+                opt.addEventListener('click', function() {
+                    wSelect.classList.remove('open');
+                    const html = this.innerHTML;
+                    wSelect.querySelector('.trigger-content').innerHTML = html;
+                    document.getElementById('selectedTransWalletId').value = this.dataset.value;
+                });
+            });
+        }
+        
+        // Chart Update Logic (Placeholder)
+        const updateCharts = () => {
+            console.log('Update chart period');
+        };
+        const periodSelect = document.getElementById('chartPeriod');
+        if(periodSelect) periodSelect.addEventListener('change', updateCharts);
+        
+        // Render Pie Chart Initial
+        const ctxPie = document.getElementById('categoryPieChart');
+        if(ctxPie && allTransactions.length > 0) {
+             const expenseByCategory = {}; let totalExp = 0;
+             allTransactions.forEach(t => { if(t.type === 'Expense') { expenseByCategory[t.category] = (expenseByCategory[t.category] || 0) + t.amount; totalExp += t.amount; } });
+             const sortedCats = Object.keys(expenseByCategory).sort((a,b) => expenseByCategory[b] - expenseByCategory[a]);
+             const pieData = sortedCats.map(k => expenseByCategory[k]);
+             const pieColors = ['#59239C', '#7E3FCE', '#A855F7', '#C4B5FD', '#E9D5FF'];
+             
+             new Chart(ctxPie, { 
+                 type: 'doughnut', 
+                 data: { labels: sortedCats, datasets: [{ data: pieData, backgroundColor: pieColors, borderWidth: 0 }] }, 
+                 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: {display:false} }, cutout: '70%' } 
+             });
+             
+             const legendCont = document.getElementById('sideLegend');
+             const barsCont = document.getElementById('bottomBars');
+             legendCont.innerHTML = ''; barsCont.innerHTML = '';
+             
+             sortedCats.forEach((cat, i) => {
+                const pct = Math.round(expenseByCategory[cat] / totalExp * 100) || 0;
+                const color = pieColors[i%pieColors.length];
+                legendCont.innerHTML += `<div class="side-legend-item"><div class="legend-color-dot" style="background:${color}"></div><div class="legend-text">${cat}</div></div>`;
+                barsCont.innerHTML += `<div class="bar-item"><div class="bar-info"><span class="bar-cat-name">${cat}</span><span class="bar-cat-percent">${pct}%</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%; background:${color}"></div></div></div>`;
+            });
+        }
+        
+        // Bar Chart Initial
+        const ctxBar = document.getElementById('expenseBarChart');
+        if(ctxBar) {
+             const barData = yearlyData.length > 0 ? yearlyData : [0,0,0,0,0,0,0,0,0,0,0,0];
+             new Chart(ctxBar, {
+                 type: 'bar',
+                 data: {
+                     labels: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+                     datasets: [{
+                         label: 'Expenses',
+                         data: barData,
+                         backgroundColor: '#59239C',
+                         borderRadius: 5
+                     }]
+                 },
+                 options: {
+                     responsive: true,
+                     maintainAspectRatio: false,
+                     plugins: { legend: { display: false } },
+                     scales: {
+                         y: { beginAtZero: true, grid: { borderDash: [5, 5] } },
+                         x: { grid: { display: false } }
+                     }
+                 }
+             });
+        }
+    });
+    </script>
 </body>
 </html>
