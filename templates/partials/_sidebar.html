@@ -1,0 +1,44 @@
+<aside class="left-sidebar">
+    <div class="profile-section">
+        <div class="profile-pic">
+            {% if user and user.profile_pic %}
+                {% if user.profile_pic.startswith(('http://', 'https://')) %}
+                    <img src="{{ user.profile_pic }}" alt="Profile">
+                {% else %}
+                    <img src="{{ url_for('static', filename=user.profile_pic) }}" alt="Profile">
+                {% endif %}
+            {% else %}
+                {{ (username or 'U')[0].upper() }}
+            {% endif %}
+        </div>
+        <div class="profile-name">{{ user.full_name if user and user.full_name else username }}</div>
+        <div class="profile-role">User Account</div>
+    </div>
+    <nav class="nav-menu">
+        <a href="{{ url_for('dashboard') }}" class="nav-item {{ 'active' if active_page == 'dashboard' else '' }}">
+            <i class="fas fa-home"></i> <span>Home</span>
+        </a>
+        <a href="{{ url_for('wallet') }}" class="nav-item {{ 'active' if active_page == 'wallet' else '' }}">
+            <i class="fas fa-wallet"></i> <span>Wallet</span>
+        </a>
+        <a href="{{ url_for('categories') }}" class="nav-item {{ 'active' if active_page == 'categories' else '' }}">
+            <i class="fas fa-tags"></i> <span>Categories</span>
+        </a>
+        <a href="{{ url_for('budgets') }}" class="nav-item {{ 'active' if active_page == 'budgets' else '' }}">
+            <i class="fas fa-piggy-bank"></i> <span>Budgets</span>
+        </a>
+        <a href="{{ url_for('reports') }}" class="nav-item {{ 'active' if active_page == 'reports' else '' }}">
+            <i class="fas fa-chart-pie"></i> <span>Report</span>
+        </a>
+        <a href="{{ url_for('profile') }}" class="nav-item {{ 'active' if active_page == 'profile' else '' }}">
+            <i class="fas fa-user"></i> <span>Profile</span>
+        </a>
+
+        <form method="POST" action="{{ url_for('logout') }}" class="nav-logout-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="nav-item nav-logout-btn">
+                <i class="fas fa-sign-out-alt"></i> <span>Logout</span>
+            </button>
+        </form>
+    </nav>
+</aside>

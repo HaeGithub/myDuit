@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'partials/_head_common.html' %}
+    <title>Financial Report - MyDuit</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .report-summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .report-stat-card {
+            background: white; border-radius: 20px; padding: 22px; display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 5px 15px rgba(112, 144, 176, 0.06);
+        }
+        .r-stat-info h4 { font-size: 13px; color: var(--text-grey); margin-bottom: 4px; font-weight: 500; }
+        .r-stat-info h2 { font-size: 22px; font-weight: 700; }
+        .r-icon-box { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+        .r-inc { background: rgba(5, 205, 153, 0.12); color: var(--success-green); }
+        .r-exp { background: rgba(227, 26, 26, 0.12); color: var(--danger-red); }
+        .filter-section-centered { display: flex; justify-content: center; margin-bottom: 24px; }
+        .filter-dropdown-btn {
+            background: white; border: 1px solid #e2e8f0; padding: 9px 20px; border-radius: 999px;
+            font-size: 13px; font-weight: 600; color: var(--text-dark); cursor: pointer; display: flex; align-items: center; gap: 8px;
+        }
+        .charts-flex-container { display: flex; gap: 32px; align-items: flex-start; }
+        .chart-section-left { flex: 1; display: flex; flex-direction: column; align-items: center; border-right: 1px solid #eee; padding-right: 24px; width: 100%; }
+        .pie-container-report { width: 210px; height: 210px; position: relative; margin-bottom: 18px; }
+        .chart-section-right { flex: 2; width: 100%; }
+        .bar-chart-container { width: 100%; height: 290px; position: relative; }
+        .ranking-legend-grid { display: grid; grid-template-columns: 1fr; gap: 8px; width: 100%; max-width: 300px; }
+        .legend-box { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #f9f9fd; border-radius: 10px; }
+        .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+        .legend-info { flex-grow: 1; display: flex; justify-content: space-between; font-size: 12px; }
+        .month-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px; }
+        .m-btn { border: 1px solid #eee; background: white; border-radius: 10px; padding: 8px 0; font-size: 12px; color: var(--text-dark); cursor: pointer; }
+        .m-btn.active { background: var(--primary-color); color: white; border-color: var(--primary-color); }
+        .year-selector { display: flex; align-items: center; justify-content: center; gap: 18px; font-weight: 700; margin-bottom: 14px; }
+        @media (max-width: 1100px) {
+            .charts-flex-container { flex-direction: column; }
+            .chart-section-left { border-right: none; padding-right: 0; border-bottom: 1px solid #eee; padding-bottom: 24px; }
+        }
+        @media (max-width: 768px) {
+            .report-summary-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    {% include 'partials/_sidebar.html' %}
+
+    <main class="middle-content" id="reportsPageRoot" data-current-year="{{ current_year }}">
+        <div class="header-welcome">
+            <div>
+                <h1>Analytics Report</h1>
+                <p>Track your cash flow and spending patterns over time.</p>
+            </div>
+            <div class="mobile-quick-links">
+                <a href="{{ url_for('categories') }}" class="quick-pill"><i class="fas fa-tags"></i> Categories</a>
+                <a href="{{ url_for('reports') }}" class="quick-pill active"><i class="fas fa-chart-pie"></i> Report</a>
+            </div>
+        </div>
+
+        {% include 'partials/_flash_messages.html' %}
+
+        <div class="report-summary-grid">
+            <div class="report-stat-card">
+                <div class="r-stat-info">
+                    <h4>Total Income</h4>
+                    <h2>{{ total_income | rupiah }}</h2>
+                </div>
+                <div class="r-icon-box r-inc"><i class="fas fa-arrow-down"></i></div>
+            </div>
+            <div class="report-stat-card">
+                <div class="r-stat-info">
+                    <h4>Total Expense</h4>
+                    <h2>{{ total_expense | rupiah }}</h2>
+                </div>
+                <div class="r-icon-box r-exp"><i class="fas fa-arrow-up"></i></div>
+            </div>
+        </div>
+
+        <div class="card-box">
+            <div class="filter-section-centered">
+                <button type="button" class="filter-dropdown-btn" id="openReportFilterBtn" data-open-modal="filterModal">
+                    <span id="currentFilterLabel">Expense</span>
+                    <i class="fas fa-chevron-down"></i>
+                </button>
+            </div>
+
+            <div class="charts-flex-container">
+                <div class="chart-section-left">
+                    <h3 style="margin-bottom: 16px; font-size: 16px;">Category Allocation</h3>
+                    <div class="pie-container-report"><canvas id="reportPieChart"></canvas></div>
+                    <div class="ranking-legend-grid" id="reportLegend"></div>
+                </div>
+
+                <div class="chart-section-right">
+                    <h3 style="margin-bottom: 16px; font-size: 16px;">Daily Trend</h3>
+                    <div class="bar-chart-container"><canvas id="reportBarChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    {% include 'partials/_calendar_sidebar.html' %}
+    {% include 'partials/_mobile_nav.html' %}
+    {% include 'partials/_transaction_modal.html' %}
+
+    <!-- FILTER MODAL -->
+    <div id="filterModal" class="modal">
+        <div class="modal-content" style="max-width: 360px;">
+            <div class="modal-header-custom">
+                <span class="modal-title-custom">Select Period</span>
+                <button type="button" class="close" data-close-modal="filterModal" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body-custom">
+                <div class="type-toggle-container">
+                    <button type="button" class="type-btn active expense" data-report-filter-type="Expense">Expense</button>
+                    <button type="button" class="type-btn" data-report-filter-type="Income">Income</button>
+                </div>
+
+                <div class="year-selector">
+                    <button type="button" class="cal-nav-btn" id="filterYearPrev" aria-label="Previous year"><i class="fas fa-chevron-left"></i></button>
+                    <span id="filterYearDisplay">{{ current_year }}</span>
+                    <button type="button" class="cal-nav-btn" id="filterYearNext" aria-label="Next year"><i class="fas fa-chevron-right"></i></button>
+                </div>
+
+                <div class="month-grid" id="monthGrid"></div>
+
+                <button type="button" class="btn-submit" id="applyReportFilterBtn">Apply Filter</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="application/json" id="transactionData">{{ transactions_json | tojson }}</script>
+</body>
+</html>

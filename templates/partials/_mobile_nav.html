@@ -1,0 +1,19 @@
+<nav class="mobile-bottom-nav">
+    <a href="{{ url_for('dashboard') }}" class="mobile-nav-item {{ 'active' if active_page == 'dashboard' else '' }}">
+        <i class="fas fa-home"></i> <span>Home</span>
+    </a>
+    <a href="{{ url_for('wallet') }}" class="mobile-nav-item {{ 'active' if active_page == 'wallet' else '' }}">
+        <i class="fas fa-wallet"></i> <span>Wallet</span>
+    </a>
+    <div class="mobile-fab-container">
+        <button type="button" class="mobile-fab" data-open-transaction-modal aria-label="Add Transaction">
+            <i class="fas fa-plus"></i>
+        </button>
+    </div>
+    <a href="{{ url_for('budgets') }}" class="mobile-nav-item {{ 'active' if active_page == 'budgets' else '' }}">
+        <i class="fas fa-piggy-bank"></i> <span>Budgets</span>
+    </a>
+    <a href="{{ url_for('profile') }}" class="mobile-nav-item {{ 'active' if active_page == 'profile' else '' }}">
+        <i class="fas fa-user"></i> <span>Profile</span>
+    </a>
+</nav>

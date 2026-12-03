@@ -1,0 +1,142 @@
+<div id="transactionModal" class="modal" data-add-action="{{ url_for('add_transaction') }}" data-today="{{ today_iso }}">
+    <div class="modal-content">
+        <div class="modal-header-custom">
+            <span class="modal-title-custom" id="modalTitle">Add Transaction</span>
+            <button type="button" class="close" data-close-modal="transactionModal" aria-label="Close">&times;</button>
+        </div>
+
+        <div class="modal-body-custom">
+            <!-- VIEW 1: ADD / EDIT TRANSACTION -->
+            <div id="viewTransactionForm">
+                <form method="POST" action="{{ url_for('add_transaction') }}" id="addTransForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next_page" value="{{ current_endpoint }}">
+
+                    <div class="type-toggle-container">
+                        <button type="button" class="type-btn active expense" data-trans-type="Expense">Expense</button>
+                        <button type="button" class="type-btn" data-trans-type="Income">Income</button>
+                        <input type="hidden" name="type" id="transTypeInput" value="Expense">
+                    </div>
+
+                    <div class="amount-wrapper">
+                        <label class="amount-label" for="transAmountInput">Amount (e.g. 25000 or 25000.50)</label>
+                        <div class="amount-input-group">
+                            <span class="currency">Rp</span>
+                            <input type="text" inputmode="decimal" name="amount" id="transAmountInput" class="big-amount-input" placeholder="0" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="section-label">Wallet</label>
+                        <input type="hidden" name="wallet_id" id="selectedTransWalletId" required>
+                        <div class="custom-select-wrapper">
+                            <div class="custom-select" id="walletSelectTrans" data-dropdown-target="selectedTransWalletId">
+                                <div class="custom-select__trigger">
+                                    <span class="trigger-content">Select Wallet</span>
+                                    <div class="arrow"></div>
+                                </div>
+                                <div class="custom-options">
+                                    {% if wallets %}
+                                        {% for w in wallets %}
+                                        <div class="custom-option" data-value="{{ w.wallet_id }}">
+                                            <div style="width:32px; height:32px; background:#f4f7fe; border-radius:10px; display:flex; align-items:center; justify-content:center; color:var(--primary-color); overflow:hidden;">
+                                                {% if w.icon_file %}
+                                                    <img src="{{ url_for('static', filename=w.icon_file) }}" alt="{{ w.wallet_name }}" style="width:100%; height:100%; object-fit:contain;">
+                                                {% elif w.wallet_type == 'Bank' %}
+                                                    <i class="fas fa-university"></i>
+                                                {% elif w.wallet_type == 'E-Wallet' %}
+                                                    <i class="fas fa-mobile-alt"></i>
+                                                {% else %}
+                                                    <i class="fas fa-money-bill-wave"></i>
+                                                {% endif %}
+                                            </div>
+                                            <div style="flex:1;">
+                                                <div style="font-size:14px; font-weight:600; color:var(--text-dark);">{{ w.wallet_name }}</div>
+                                                <div style="font-size:11px; color:var(--text-grey);">{{ w.current_balance | rupiah }}</div>
+                                            </div>
+                                        </div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <div class="custom-option" data-value="">No wallets yet — add one in Wallet page</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="section-label">Category</label>
+                        <div class="category-grid" id="categoryGridList">
+                            {% for cat in categories %}
+                            <label class="cat-item cat-type-{{ cat.type }}">
+                                <input type="radio" name="category_id" value="{{ cat.category_id }}" class="cat-input">
+                                <div class="cat-circle" style="color: {{ cat.color_code or '#59239C' }};">
+                                    <i class="{{ cat.icon_class }}"></i>
+                                </div>
+                                <span class="cat-name">{{ cat.category_name }}</span>
+                            </label>
+                            {% endfor %}
+
+                            <button type="button" class="cat-item" id="openCreateCategoryBtn">
+                                <div class="cat-circle" style="border: 2px dashed #ccc; color: #999;">
+                                    <i class="fas fa-plus"></i>
+                                </div>
+                                <span class="cat-name">Add</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="section-label" for="transNameInput">Transaction Title</label>
+                        <input type="text" name="name" id="transNameInput" class="form-control" placeholder="e.g. Lunch at Warteg" maxlength="100" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="section-label" for="transDateInput">Date</label>
+                        <input type="date" name="transaction_date" id="transDateInput" class="form-control" value="{{ today_iso }}" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="section-label" for="transNotesInput">Notes (optional)</label>
+                        <textarea name="notes" id="transNotesInput" class="form-control" maxlength="500" placeholder="Add extra details..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-submit" id="transSubmitBtn">Save Transaction</button>
+                </form>
+            </div>
+
+            <!-- VIEW 2: QUICK CREATE CATEGORY -->
+            <div id="viewAddCategory" style="display: none;">
+                <div class="form-group">
+                    <label class="section-label" for="newCatName">Category Name</label>
+                    <input type="text" id="newCatName" class="form-control" maxlength="60" placeholder="e.g. Coffee, Laundry">
+                </div>
+
+                <div class="form-group">
+                    <label class="section-label">Select Icon</label>
+                    <div class="icon-grid-selector" id="modalIconSelector">
+                        {% for icon in allowed_icons %}
+                        <button type="button" class="icon-opt {{ 'selected' if loop.first else '' }}" data-icon-pick="{{ icon }}">
+                            <i class="{{ icon }}"></i>
+                        </button>
+                        {% endfor %}
+                    </div>
+                    <input type="hidden" id="newCatIcon" value="{{ allowed_icons[0] }}">
+                </div>
+
+                <div class="form-group">
+                    <label class="section-label" for="newCatColor">Select Color</label>
+                    <div class="color-picker-wrapper">
+                        <input type="color" id="newCatColor" value="#59239C" class="color-preview">
+                        <span style="font-size: 12px; color: var(--text-grey);">Pick category accent color</span>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button type="button" class="btn-secondary" id="backToTransBtn" style="flex:1;">Cancel</button>
+                    <button type="button" class="btn-submit" id="saveNewCatBtn" style="flex:1;">Create Category</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

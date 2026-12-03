@@ -1,0 +1,12 @@
+{% with messages = get_flashed_messages() %}
+    {% if messages %}
+        <div class="flash-stack">
+            {% for msg in messages %}
+                <div class="alert-banner">
+                    <i class="fas fa-info-circle"></i>
+                    <span>{{ msg }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endwith %}

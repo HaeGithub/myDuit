@@ -1,373 +1,150 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    {% include 'partials/_head_common.html' %}
     <title>Profile - MyDuit</title>
-    
-    <!-- Link Global Style -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="icon" type="image/x-icon" href="/static/LogoMain.png">
-
     <style>
-        /* --- KHUSUS HALAMAN PROFILE (Layout Override) --- */
-        /* Mengubah grid body menjadi 2 kolom (Sidebar Kiri | Konten Utama) */
-        body {
-            grid-template-columns: 250px 1fr !important;
-        }
-        
-        /* Menghilangkan Right Sidebar */
-        .right-sidebar { display: none !important; }
-
-        /* Styling Konten Tengah agar lebih fokus */
-        .middle-content {
-            padding: 40px 60px;
-            max-width: 900px;
+        .profile-middle {
+            max-width: 780px;
             margin: 0 auto;
             width: 100%;
-            /* Reset background agar menyatu */
-            background-color: var(--bg-color); 
-            height: auto;
-            overflow: visible;
         }
-
-        /* Profile Header Section */
         .profile-header-redesign {
             display: flex;
             flex-direction: column;
             align-items: center;
             text-align: center;
-            margin-bottom: 40px;
+            margin-bottom: 24px;
         }
-
-        .avatar-wrapper {
-            position: relative;
-            width: 140px;
-            height: 140px;
-            margin-bottom: 20px;
-        }
-
+        .avatar-wrapper { width: 130px; height: 130px; margin-bottom: 14px; }
         .main-avatar {
-            width: 100%;
-            height: 100%;
-            border-radius: 50%;
-            object-fit: cover;
-            border: 5px solid white;
-            box-shadow: 0 15px 35px rgba(89, 35, 156, 0.2);
-            background-color: #f4f7fe;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 50px;
-            color: var(--primary-color);
+            width: 100%; height: 100%; border-radius: 50%; object-fit: cover;
+            border: 5px solid white; box-shadow: 0 15px 35px rgba(89, 35, 156, 0.2);
+            background-color: #f4f7fe; display: flex; align-items: center; justify-content: center;
+            font-size: 46px; color: var(--primary-color); font-weight: 700;
         }
-
-        /* Tulisan Hello User */
-        .hello-user {
-            font-size: 24px;
-            font-weight: 700;
-            color: var(--text-dark);
-            margin-bottom: 5px;
+        .hello-user { font-size: 22px; font-weight: 700; color: var(--text-dark); margin-bottom: 4px; }
+        .change-profile-btn {
+            background: none; border: none; border-bottom: 1px dashed var(--primary-color);
+            font-size: 14px; color: var(--primary-color); font-weight: 600; cursor: pointer; padding: 2px 0;
         }
-
-        /* Change Profile Link (Text Only as requested) */
-        .change-profile-text {
-            font-size: 14px;
-            color: var(--primary-color);
-            font-weight: 600;
-            cursor: pointer;
-            text-decoration: none;
-            border-bottom: 1px dashed var(--primary-color);
-            padding-bottom: 2px;
-            transition: 0.2s;
-        }
-        .change-profile-text:hover {
-            opacity: 0.8;
-            border-bottom-style: solid;
-        }
-
-        /* Form Container */
-        .profile-fields-container {
-            background: white;
-            border-radius: 24px;
-            padding: 40px;
-            box-shadow: 0 5px 20px rgba(112, 144, 176, 0.08);
-        }
-
-        .field-group {
-            margin-bottom: 25px;
-        }
-        .field-label {
-            display: block;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--text-grey);
-            margin-bottom: 10px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        .field-input {
-            width: 100%;
-            padding: 15px 20px;
-            border-radius: 15px;
-            border: 1px solid #eee;
-            font-size: 15px;
-            color: var(--text-dark);
-            background: #fcfcfc;
-            outline: none;
-            transition: 0.3s;
-            font-weight: 500;
-        }
-        .field-input:focus {
-            border-color: var(--primary-color);
-            background: white;
-            box-shadow: 0 0 0 4px rgba(89, 35, 156, 0.05);
-        }
-        .field-input[readonly] {
-            background: #f8f9fa;
-            color: #6c757d;
-            cursor: not-allowed;
-        }
-
-        /* Buttons Grid */
-        .action-buttons {
-            display: grid;
-            gap: 15px;
-            margin-top: 40px;
-        }
-
-        .btn-save-profile {
-            width: 100%;
-            padding: 15px;
-            background: var(--primary-color);
-            color: white;
-            border: none;
-            border-radius: 15px;
-            font-weight: 600;
-            font-size: 16px;
-            cursor: pointer;
-            transition: 0.2s;
-            box-shadow: 0 10px 20px rgba(89, 35, 156, 0.2);
-        }
-        .btn-save-profile:hover { transform: translateY(-2px); }
-
-        .btn-logout-profile {
-            display: block;
-            width: 100%;
-            text-align: center;
-            padding: 15px;
-            background: #fff0f0;
-            color: var(--danger-red);
-            border: 1px solid rgba(227, 26, 26, 0.1);
-            border-radius: 15px;
-            font-weight: 600;
-            text-decoration: none;
-            transition: 0.2s;
-        }
-        .btn-logout-profile:hover {
-            background: var(--danger-red);
-            color: white;
-        }
-
-        /* Modal Styles Override for Avatar */
-        .avatar-grid-custom {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-            gap: 15px;
-            margin-bottom: 20px;
-        }
+        .avatar-grid-custom { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 12px; margin-bottom: 18px; }
         .avatar-opt {
-            cursor: pointer;
-            border-radius: 50%;
-            overflow: hidden;
-            border: 3px solid transparent;
-            transition: 0.2s;
-            background: #f9f9fd;
+            cursor: pointer; border-radius: 50%; overflow: hidden; border: 3px solid transparent;
+            background: #f9f9fd; aspect-ratio: 1; padding: 0;
         }
-        .avatar-opt:hover { transform: scale(1.05); }
         .avatar-opt.selected { border-color: var(--primary-color); box-shadow: 0 5px 15px rgba(89, 35, 156, 0.3); }
         .avatar-opt img { width: 100%; height: 100%; object-fit: cover; display: block; }
-
-        @media (max-width: 900px) {
-            body { display: block; } /* Reset grid for mobile */
-            .middle-content { padding: 20px; }
-            .right-sidebar { display: none; }
+        .upload-area {
+            padding: 24px; background: #f9f9fd; border: 2px dashed #cbd5e1; border-radius: 15px;
+            text-align: center; cursor: pointer; display: block;
         }
+        .upload-area:hover { border-color: var(--primary-color); }
     </style>
 </head>
-<body>
+<body class="no-right-sidebar">
 
-    <!-- LEFT SIDEBAR -->
-    <aside class="left-sidebar">
-        <div class="profile-section">
-            <div class="profile-pic">
-                {% if user.profile_pic %}
-                    <img src="{{ url_for('static', filename=user.profile_pic) }}" alt="Profile">
-                {% else %}
-                    {{ username[0].upper() }}
-                {% endif %}
-            </div>
-            <div class="profile-name">{{ user.full_name or username }}</div>
-            <div class="profile-role">User Account</div>
-        </div>
-        <nav class="nav-menu">
-            <a href="/dashboard" class="nav-item"><i class="fas fa-home"></i> <span>Home</span></a>
-            <a href="/wallet" class="nav-item"><i class="fas fa-wallet"></i> <span>Wallet</span></a>
-            <a href="/budgets" class="nav-item"><i class="fas fa-file-invoice"></i> <span>Report</span></a>
-            <a href="/profile" class="nav-item active"><i class="fas fa-user"></i> <span>Profile</span></a>
-        </nav>
-    </aside>
+    {% include 'partials/_sidebar.html' %}
 
-    <!-- MIDDLE CONTENT (CENTERED, NO RIGHT SIDEBAR) -->
     <main class="middle-content">
-        
-        <!-- Feedback Messages -->
-        {% with messages = get_flashed_messages() %}
-            {% if messages %}
-                <div style="background: #d1e7dd; color: #0f5132; padding: 15px; border-radius: 12px; margin-bottom: 30px; text-align: center; font-size: 14px;">
-                    {{ messages[0] }}
-                </div>
-            {% endif %}
-        {% endwith %}
+        <div class="profile-middle">
+            {% include 'partials/_flash_messages.html' %}
 
-        <form method="POST" action="/profile" enctype="multipart/form-data" id="profileForm">
-            <!-- Hidden Input for Avatar -->
-            <input type="hidden" name="selected_avatar" id="selectedAvatarInput">
+            <!-- NOTE: photoModal and #fileInput live INSIDE #profileForm so uploads submit cleanly -->
+            <form method="POST" action="{{ url_for('profile') }}" enctype="multipart/form-data" id="profileForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="selected_avatar" id="selectedAvatarInput">
 
-            <!-- 1. HEADER PROFILE (Photo, Hello Text, Change Link) -->
-            <div class="profile-header-redesign">
-                <div class="avatar-wrapper">
-                    {% if user.profile_pic %}
-                        <img src="{{ url_for('static', filename=user.profile_pic) }}" class="main-avatar">
-                    {% else %}
-                        <div class="main-avatar">{{ username[0].upper() }}</div>
-                    {% endif %}
-                </div>
-                
-                <div class="hello-user">Hello, {{ user.full_name or username }}!</div>
-                
-                <div class="change-profile-text" onclick="openPhotoModal()">
-                    Change Profile Photo
-                </div>
-            </div>
+                <div class="profile-header-redesign">
+                    <div class="avatar-wrapper">
+                        {% if user.profile_pic %}
+                            {% if user.profile_pic.startswith(('http://', 'https://')) %}
+                                <img src="{{ user.profile_pic }}" alt="Profile photo" class="main-avatar">
+                            {% else %}
+                                <img src="{{ url_for('static', filename=user.profile_pic) }}" alt="Profile photo" class="main-avatar">
+                            {% endif %}
+                        {% else %}
+                            <div class="main-avatar">{{ username[0].upper() }}</div>
+                        {% endif %}
+                    </div>
 
-            <!-- 2. FORM FIELDS (Nickname, Username, Email) -->
-            <div class="profile-fields-container">
-                
-                <!-- Nickname (Full Name) -->
-                <div class="field-group">
-                    <label class="field-label">Nickname</label>
-                    <input type="text" name="full_name" class="field-input" value="{{ user.full_name or '' }}" placeholder="Enter your nickname">
+                    <div class="hello-user">Hello, {{ user.full_name or username }}!</div>
+
+                    <button type="button" class="change-profile-btn" data-open-modal="photoModal">
+                        Change Profile Photo
+                    </button>
                 </div>
 
-                <!-- Username (Read Only) -->
-                <div class="field-group">
-                    <label class="field-label">Username</label>
-                    <input type="text" class="field-input" value="{{ username }}" readonly>
+                <div class="card-box">
+                    <div class="form-group">
+                        <label class="section-label" for="profileFullName">Nickname</label>
+                        <input type="text" id="profileFullName" name="full_name" class="form-control" value="{{ user.full_name or '' }}" maxlength="100" placeholder="Enter your nickname">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="section-label" for="profileUsername">Username</label>
+                        <input type="text" id="profileUsername" class="form-control" value="{{ username }}" readonly style="background:#f8fafc; cursor:not-allowed;">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="section-label" for="profileEmail">Email</label>
+                        <input type="email" id="profileEmail" name="email" class="form-control" value="{{ user.email or '' }}" maxlength="120" required>
+                    </div>
+
+                    <button type="submit" class="btn-submit" style="margin-top:10px;">Save Changes</button>
                 </div>
 
-                <!-- Email (New Field) -->
-                <div class="field-group">
-                    <label class="field-label">Email</label>
-                    <!-- Mengambil data email dari DB, jika belum ada tampilkan placeholder -->
-                    <input type="email" name="email" class="field-input" value="{{ user.email or '' }}" placeholder="name@example.com">
-                </div>
+                <!-- MODAL: PHOTO SELECTION (INSIDE #profileForm!) -->
+                <div id="photoModal" class="modal">
+                    <div class="modal-content" style="max-width: 580px;">
+                        <div class="modal-header-custom">
+                            <span class="modal-title-custom">Choose Profile Photo</span>
+                            <button type="button" class="close" data-close-modal="photoModal" aria-label="Close">&times;</button>
+                        </div>
+                        <div class="modal-body-custom">
+                            <p style="font-size:13px; margin-bottom:12px;">Select from default avatars:</p>
+                            <div class="avatar-grid-custom">
+                                {% for avatar in static_avatars %}
+                                <button type="button" class="avatar-opt" data-static-avatar="{{ avatar }}">
+                                    <img src="{{ url_for('static', filename=avatar) }}" alt="Avatar option">
+                                </button>
+                                {% endfor %}
+                            </div>
 
-                <!-- 3. ACTIONS (Save & Logout) -->
-                <div class="action-buttons">
-                    <button type="submit" class="btn-save-profile">Save Changes</button>
-                    <a href="/logout" class="btn-logout-profile">Log Out</a>
-                </div>
+                            <div style="border-top: 1px solid #eee; margin: 20px 0;"></div>
 
-            </div>
-        </form>
+                            <p style="font-size:13px; margin-bottom:10px;">Or upload your own (PNG/JPG/GIF/WebP, max 3 MB):</p>
+                            <label class="upload-area" for="fileInput">
+                                <i class="fas fa-cloud-upload-alt" style="font-size:28px; color:var(--primary-color); margin-bottom:8px; display:block;"></i>
+                                <span style="font-weight:500; color:var(--primary-color); font-size:14px;">Click here to choose an image</span>
+                                <input type="file" name="photo_upload" id="fileInput" accept="image/png,image/jpeg,image/gif,image/webp" style="display:none;">
+                            </label>
+
+                            <div id="uploadPreview" style="margin-top:14px; display:none; align-items:center; gap:12px; background:#eef2f6; padding:10px; border-radius:12px;">
+                                <img id="previewImg" src="" alt="Preview" style="width:48px; height:48px; border-radius:50%; object-fit:cover;">
+                                <div>
+                                    <span id="fileNameDisplay" style="font-size:12px; font-weight:600; display:block;"></span>
+                                    <span style="font-size:11px; color:var(--success-green);">Ready to upload</span>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn-submit" style="margin-top:20px;">Apply & Save Photo</button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+
+            <!-- SEPARATE CSRF-PROTECTED LOGOUT FORM -->
+            <form method="POST" action="{{ url_for('logout') }}" style="margin-top:16px;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn-submit" style="background:#fff0f0; color:var(--danger-red); box-shadow:none; border:1px solid #fecaca;">
+                    Log Out
+                </button>
+            </form>
+        </div>
     </main>
 
-    <!-- MOBILE NAV -->
-    <nav class="mobile-bottom-nav">
-        <a href="/dashboard" class="mobile-nav-item"><i class="fas fa-home"></i> <span>Home</span></a>
-        <a href="/wallet" class="mobile-nav-item"><i class="fas fa-wallet"></i> <span>Wallet</span></a>
-        <div class="mobile-fab-container"><a href="#" class="mobile-fab"><i class="fas fa-plus"></i></a></div>
-        <a href="/budgets" class="mobile-nav-item"><i class="fas fa-file-invoice"></i> <span>Report</span></a>
-        <a href="/profile" class="mobile-nav-item active"><i class="fas fa-user"></i> <span>Profile</span></a>
-    </nav>
-
-    <!-- MODAL: PHOTO SELECTION -->
-    <div id="photoModal" class="modal">
-        <div class="modal-content" style="max-width: 600px;">
-            <div class="modal-header-custom">
-                <span class="modal-title-custom">Choose Profile Photo</span>
-                <span class="close" onclick="closePhotoModal()">&times;</span>
-            </div>
-            <div class="modal-body-custom">
-                
-                <p style="font-size:13px; color:#888; margin-bottom:15px;">Select from default avatars:</p>
-                
-                <div class="avatar-grid-custom">
-                    {% for avatar in static_avatars %}
-                    <div class="avatar-opt" onclick="selectStaticAvatar('{{ avatar }}', this)">
-                        <!-- Avatar path langsung ke /static/poto-X.png -->
-                        <img src="{{ url_for('static', filename=avatar) }}" alt="Avatar">
-                    </div>
-                    {% endfor %}
-                </div>
-
-                <div style="border-top: 1px solid #eee; margin: 25px 0;"></div>
-                
-                <p style="font-size:13px; color:#888; margin-bottom:10px;">Or upload your own:</p>
-                <div class="upload-area" onclick="document.getElementById('fileInput').click()" style="padding: 30px; background: #f9f9fd; border: 2px dashed #eef2f6; border-radius: 15px; text-align: center; cursor: pointer;">
-                    <i class="fas fa-cloud-upload-alt" style="font-size:28px; color:var(--primary-color); margin-bottom:10px; display: block;"></i>
-                    <span class="upload-label" style="font-weight: 500; color: var(--primary-color); font-size: 14px;">Click here to upload image</span>
-                    <input type="file" name="photo_upload" id="fileInput" class="upload-input" accept="image/*" onchange="previewUpload(this)" style="display: none;">
-                </div>
-
-                <!-- Preview Selected Upload -->
-                <div id="uploadPreview" style="margin-top:15px; display:none; align-items:center; gap:15px; background: #eef2f6; padding: 10px; border-radius: 12px;">
-                    <img id="previewImg" src="" style="width:50px; height:50px; border-radius:50%; object-fit:cover;">
-                    <div>
-                        <span style="font-size:12px; font-weight: 600; color: var(--text-dark); display: block;" id="fileNameDisplay">file.jpg</span>
-                        <span style="font-size:10px; color: var(--success-green);">Ready to upload</span>
-                    </div>
-                </div>
-
-                <button type="button" class="btn-submit" style="margin-top:25px;" onclick="submitPhoto()">Apply Photo</button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        function openPhotoModal() { document.getElementById('photoModal').style.display = 'block'; }
-        function closePhotoModal() { document.getElementById('photoModal').style.display = 'none'; }
-        window.onclick = function(event) { if (event.target == document.getElementById('photoModal')) closePhotoModal(); }
-
-        function selectStaticAvatar(filename, el) {
-            document.getElementById('fileInput').value = ""; 
-            document.getElementById('uploadPreview').style.display = 'none';
-            document.querySelectorAll('.avatar-opt').forEach(opt => opt.classList.remove('selected'));
-            el.classList.add('selected');
-            document.getElementById('selectedAvatarInput').value = filename;
-        }
-
-        function previewUpload(input) {
-            if (input.files && input.files[0]) {
-                document.querySelectorAll('.avatar-opt').forEach(opt => opt.classList.remove('selected'));
-                document.getElementById('selectedAvatarInput').value = "";
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    document.getElementById('previewImg').src = e.target.result;
-                    document.getElementById('uploadPreview').style.display = 'flex';
-                    document.getElementById('fileNameDisplay').innerText = input.files[0].name;
-                }
-                reader.readAsDataURL(input.files[0]);
-            }
-        }
-
-        function submitPhoto() {
-            document.getElementById('profileForm').submit();
-        }
-    </script>
+    {% include 'partials/_mobile_nav.html' %}
+    {% include 'partials/_transaction_modal.html' %}
 </body>
 </html>

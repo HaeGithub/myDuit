@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} - MyDuit</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='LogoMain.png') }}">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body { min-height: 100vh; background: #f4f7fe; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .error-card { max-width: 480px; width: 100%; background: #fff; border-radius: 24px; padding: 36px; text-align: center; box-shadow: 0 15px 40px rgba(43, 54, 116, 0.08); }
+        h1 { font-size: 24px; color: #2b3674; margin-bottom: 10px; }
+        p { font-size: 14px; color: #64748b; line-height: 1.6; margin-bottom: 24px; }
+        .btn { display: inline-block; padding: 12px 24px; background: #59239C; color: #fff; border-radius: 12px; text-decoration: none; font-weight: 600; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="error-card">
+        <h1>{{ title }}</h1>
+        <p>{{ message }}</p>
+        <a href="{{ url_for('home') }}" class="btn">Return Home</a>
+    </div>
+</body>
+</html>

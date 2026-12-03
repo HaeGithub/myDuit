@@ -1,83 +1,148 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>Manage Categories - MyFinance</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        /* (Gunakan Style CSS yang SAMA dengan add_transaction.html sebelumnya) */
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
-        body { background-color: #f0f2f5; min-height: 100vh; padding: 20px; display: flex; justify-content: center; }
-        
-        .container { width: 100%; max-width: 800px; display: flex; flex-direction: column; gap: 20px; }
-        
-        .card { background: #fff; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); overflow: hidden; }
-        .card-header { background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%); padding: 25px; color: white; text-align: center; }
-        .card-body { padding: 30px; }
-        
-        /* Form Style */
-        .form-row { display: flex; gap: 15px; margin-bottom: 15px; }
-        .form-control { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; }
-        .btn-primary { background: #6a11cb; color: white; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; }
-        
-        /* List Style */
-        .category-item { display: flex; align-items: center; padding: 15px; border-bottom: 1px solid #eee; justify-content: space-between; }
-        .cat-info { display: flex; align-items: center; gap: 15px; }
-        .cat-icon { width: 40px; height: 40px; background: #f0f2f5; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #6a11cb; }
-        .badge { padding: 5px 10px; border-radius: 15px; font-size: 12px; font-weight: 600; }
-        .bg-inc { background: #d1e7dd; color: #0f5132; }
-        .bg-exp { background: #f8d7da; color: #842029; }
-        
-        .nav-link { text-decoration: none; color: #666; margin-bottom: 10px; display: inline-block; }
-    </style>
+    {% include 'partials/_head_common.html' %}
+    <title>Manage Categories - MyDuit</title>
 </head>
-<body>
-    <div class="container">
-        <a href="/dashboard" class="nav-link"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+<body class="no-right-sidebar">
 
-        <div class="card">
-            <div class="card-header"><h2>Manage Categories</h2></div>
-            <div class="card-body">
-                <form method="POST">
-                    <div class="form-row">
-                        <input type="text" name="category_name" class="form-control" placeholder="Category Name (e.g., Food)" required>
-                        <select name="type" class="form-control" style="width: 150px;">
+    {% include 'partials/_sidebar.html' %}
+
+    <main class="middle-content">
+        <div class="header-welcome">
+            <div>
+                <h1>Categories</h1>
+                <p>Organize your income and expense categories.</p>
+            </div>
+            <div class="mobile-quick-links">
+                <a href="{{ url_for('categories') }}" class="quick-pill active"><i class="fas fa-tags"></i> Categories</a>
+                <a href="{{ url_for('reports') }}" class="quick-pill"><i class="fas fa-chart-pie"></i> Report</a>
+            </div>
+        </div>
+
+        {% include 'partials/_flash_messages.html' %}
+
+        <!-- CREATE / EDIT CATEGORY FORM -->
+        <div class="card-box">
+            <h3 id="catFormTitle" style="margin-bottom: 16px;">Add Category</h3>
+            <form method="POST" action="{{ url_for('categories') }}" id="categoryManageForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" id="catFormAction" value="create">
+                <input type="hidden" name="category_id" id="catFormId" value="">
+
+                <div class="cat-form-row">
+                    <div class="form-group">
+                        <label class="section-label" for="catFormName">Category Name</label>
+                        <input type="text" name="category_name" id="catFormName" class="form-control" placeholder="e.g. Laundry, Bonus" maxlength="60" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="section-label" for="catFormType">Type</label>
+                        <select name="type" id="catFormType" class="form-control">
                             <option value="Expense">Expense</option>
                             <option value="Income">Income</option>
                         </select>
                     </div>
-                    <div class="form-row">
-                        <select name="icon_class" class="form-control">
-                            <option value="fas fa-utensils">🍴 Food (Utensils)</option>
-                            <option value="fas fa-shopping-cart">🛒 Shopping</option>
-                            <option value="fas fa-bus">🚌 Transport</option>
-                            <option value="fas fa-home">🏠 Home/Rent</option>
-                            <option value="fas fa-gamepad">🎮 Entertainment</option>
-                            <option value="fas fa-briefcase">💼 Salary/Work</option>
-                            <option value="fas fa-graduation-cap">🎓 Education</option>
-                            <option value="fas fa-wallet">👛 Others</option>
-                        </select>
-                        <button type="submit" class="btn-primary">Add New</button>
+                    <div class="form-group">
+                        <label class="section-label" for="catFormColor">Color</label>
+                        <input type="color" name="color_code" id="catFormColor" value="#59239C" class="color-preview" style="width:100%; height:44px;">
                     </div>
-                </form>
-            </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="section-label">Icon</label>
+                    <input type="hidden" name="icon_class" id="catFormIcon" value="{{ allowed_icons[0] }}">
+                    <div class="icon-grid-selector" id="catPageIconSelector" style="grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));">
+                        {% for icon in allowed_icons %}
+                        <button type="button" class="icon-opt {{ 'selected' if loop.first else '' }}" data-cat-page-icon="{{ icon }}">
+                            <i class="{{ icon }}"></i>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div style="display:flex; gap:10px;">
+                    <button type="submit" class="btn-submit" id="catFormSubmitBtn" style="max-width:220px;">Save Category</button>
+                    <button type="button" class="btn-secondary" id="catFormResetBtn" style="display:none;">Cancel Edit</button>
+                </div>
+            </form>
         </div>
 
-        <div class="card">
-            <div class="card-body" style="padding: 0;">
-                {% for c in categories %}
-                <div class="category-item">
-                    <div class="cat-info">
-                        <div class="cat-icon"><i class="{{ c['icon_class'] }}"></i></div>
-                        <strong>{{ c['category_name'] }}</strong>
+        <!-- EXPENSE CATEGORIES -->
+        <div>
+            <h3 style="margin-bottom: 12px;">Expense Categories</h3>
+            <div class="category-list-grid">
+                {% for c in categories if c.type == 'Expense' %}
+                <div class="category-card-item">
+                    <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+                        <div class="cat-circle" style="width:44px; height:44px; color: {{ c.color_code }}; flex-shrink:0;">
+                            <i class="{{ c.icon_class }}"></i>
+                        </div>
+                        <div style="min-width:0;">
+                            <div style="font-weight:600; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ c.category_name }}</div>
+                            <div style="font-size:11px; color:var(--text-grey);">{{ c.tx_count }} transaction(s)</div>
+                        </div>
                     </div>
-                    <span class="badge {{ 'bg-inc' if c['type'] == 'Income' else 'bg-exp' }}">
-                        {{ c['type'] }}
-                    </span>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" class="icon-action-btn btn-edit-category"
+                            data-id="{{ c.category_id }}"
+                            data-name="{{ c.category_name }}"
+                            data-type="{{ c.type }}"
+                            data-icon="{{ c.icon_class }}"
+                            data-color="{{ c.color_code }}"
+                            title="Edit Category">
+                            <i class="fas fa-pen"></i>
+                        </button>
+                        <form method="POST" action="{{ url_for('delete_category', category_id=c.category_id) }}" class="confirm-delete-form" data-confirm="Delete category '{{ c.category_name }}'?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="icon-action-btn delete" title="Delete Category">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </form>
+                    </div>
                 </div>
                 {% endfor %}
             </div>
         </div>
-    </div>
+
+        <!-- INCOME CATEGORIES -->
+        <div>
+            <h3 style="margin-bottom: 12px;">Income Categories</h3>
+            <div class="category-list-grid">
+                {% for c in categories if c.type == 'Income' %}
+                <div class="category-card-item">
+                    <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+                        <div class="cat-circle" style="width:44px; height:44px; color: {{ c.color_code }}; flex-shrink:0;">
+                            <i class="{{ c.icon_class }}"></i>
+                        </div>
+                        <div style="min-width:0;">
+                            <div style="font-weight:600; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ c.category_name }}</div>
+                            <div style="font-size:11px; color:var(--text-grey);">{{ c.tx_count }} transaction(s)</div>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" class="icon-action-btn btn-edit-category"
+                            data-id="{{ c.category_id }}"
+                            data-name="{{ c.category_name }}"
+                            data-type="{{ c.type }}"
+                            data-icon="{{ c.icon_class }}"
+                            data-color="{{ c.color_code }}"
+                            title="Edit Category">
+                            <i class="fas fa-pen"></i>
+                        </button>
+                        <form method="POST" action="{{ url_for('delete_category', category_id=c.category_id) }}" class="confirm-delete-form" data-confirm="Delete category '{{ c.category_name }}'?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="icon-action-btn delete" title="Delete Category">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </main>
+
+    {% include 'partials/_mobile_nav.html' %}
+    {% include 'partials/_transaction_modal.html' %}
 </body>
 </html>

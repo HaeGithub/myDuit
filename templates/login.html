@@ -6,152 +6,78 @@
     <title>Login - MyDuit</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='LogoMain.png') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='LogoMain.png') }}">
 
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
-
-        body {
-            height: 100vh; width: 100vw; background-color: #fff;
-            display: flex; justify-content: center; align-items: center; overflow: hidden;
-        }
-
-        .login-container {
-            display: flex; width: 100%; height: 100%; border-radius: 0; box-shadow: none;
-            overflow: hidden; background-color: #fff;
-        }
-
+        body { min-height: 100vh; width: 100%; background-color: #fff; display: flex; justify-content: center; align-items: center; }
+        .login-container { display: flex; width: 100%; min-height: 100vh; overflow: hidden; background-color: #fff; }
         .login-left {
             flex: 3; position: relative;
-            background-image: url("{{ url_for('static', filename='banner-logo-expanded-burned.png') }}");
+            background-image: url("{{ url_for('static', filename='banner-logo-expanded-burned.webp') }}");
             background-size: cover; background-position: center; background-repeat: no-repeat;
         }
-
-        /* Gradient Overlay Desktop */
         .login-left::before {
-            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            content: ''; position: absolute; inset: 0;
             background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.4) 40%, rgba(0,0,0,0.1) 100%);
             z-index: 1;
         }
-
-        .banner-content {
-            position: absolute; bottom: 60px; left: 60px; right: 60px;
-            color: white; z-index: 2; text-align: left;
-        }
-        .banner-content h1 {
-            font-size: 48px; font-weight: 700; line-height: 1.1; margin-bottom: 20px;
-            text-shadow: 0 2px 15px rgba(0,0,0,0.3);
-        }
-        .banner-content p {
-            font-size: 16px; font-weight: 400; line-height: 1.6; opacity: 0.9;
-            max-width: 550px; text-shadow: 0 1px 5px rgba(0,0,0,0.3);
-        }
-
+        .banner-content { position: absolute; bottom: 60px; left: 60px; right: 60px; color: white; z-index: 2; }
+        .banner-content h1 { font-size: 46px; font-weight: 700; line-height: 1.1; margin-bottom: 18px; }
+        .banner-content p { font-size: 16px; line-height: 1.6; opacity: 0.9; max-width: 550px; }
         .login-right {
-            flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;
-            background-color: #ffffff; position: relative; padding: 40px;
-            box-shadow: -10px 0 30px rgba(0,0,0,0.05); z-index: 10;
+            flex: 1; min-width: 360px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background-color: #ffffff; padding: 40px; box-shadow: -10px 0 30px rgba(0,0,0,0.05); z-index: 10;
         }
-
         .login-content { width: 100%; max-width: 360px; }
-
-        /* [UPDATED] Logo Centered */
-        .logo-img { 
-            width: 80px; 
-            margin: 0 auto 20px auto; /* Auto margin kiri-kanan */
-            display: block; 
-        }
-
-        .text-header { text-align: left; margin-bottom: 30px; }
-        h2 { font-size: 28px; font-weight: 700; color: #1a1a1a; margin-bottom: 5px; line-height: 1.2; }
+        .logo-img { width: 80px; margin: 0 auto 20px auto; display: block; }
+        .text-header { margin-bottom: 28px; }
+        h2 { font-size: 28px; font-weight: 700; color: #1a1a1a; margin-bottom: 5px; }
         h2 span { color: #59239C; }
-        .subtitle { font-size: 13px; color: #888; font-weight: 400; }
-
-        .form-group { margin-bottom: 20px; }
+        .subtitle { font-size: 13px; color: #777; }
+        .form-group { margin-bottom: 18px; }
         .form-control {
-            width: 100%; padding: 14px 18px; font-size: 14px; color: #333;
-            background-color: #FAFAFA; border: 1px solid #EAEAEA; border-radius: 12px;
-            outline: none; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            width: 100%; padding: 14px 16px; font-size: 14px; color: #333;
+            background-color: #FAFAFA; border: 1px solid #EAEAEA; border-radius: 12px; outline: none;
         }
-        .form-control::placeholder { color: #BBB; }
         .form-control:focus { background-color: #fff; border-color: #59239C; box-shadow: 0 0 0 4px rgba(89, 35, 156, 0.1); }
-
-        .btn-group { display: flex; flex-direction: column; gap: 15px; margin-top: 10px; }
+        .btn-group { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
         .btn {
             width: 100%; padding: 14px; border: none; border-radius: 12px;
-            font-size: 15px; font-weight: 600; cursor: pointer;
-            transition: all 0.3s ease; text-align: center; text-decoration: none; letter-spacing: 0.5px;
+            font-size: 15px; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none;
         }
-        .btn-primary {
-            background: linear-gradient(135deg, #7E3FCE 0%, #59239C 100%); color: #fff;
-            box-shadow: 0 10px 25px -5px rgba(89, 35, 156, 0.4); 
-        }
-        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 15px 30px -5px rgba(89, 35, 156, 0.5); }
-        .btn-outline { background-color: transparent; border: 2px solid #EEE; color: #666; }
-        .btn-outline:hover { border-color: #59239C; color: #59239C; background-color: rgba(89, 35, 156, 0.05); }
-
+        .btn-primary { background: linear-gradient(135deg, #7E3FCE 0%, #59239C 100%); color: #fff; box-shadow: 0 10px 25px -5px rgba(89, 35, 156, 0.4); }
+        .btn-outline { background-color: transparent; border: 2px solid #EEE; color: #555; }
+        .btn-outline:hover { border-color: #59239C; color: #59239C; }
         .alert {
-            width: 100%; padding: 12px; margin-bottom: 20px; border-radius: 10px;
+            width: 100%; padding: 12px; margin-bottom: 18px; border-radius: 10px;
             background-color: #FFF4F2; color: #D32F2F; border: 1px solid #FFCDD2;
-            font-size: 12px; display: flex; align-items: center; gap: 10px; font-weight: 500;
+            font-size: 13px; display: flex; align-items: center; gap: 10px; font-weight: 500;
         }
-
-        /* --- RESPONSIVE MOBILE (BACKGROUND IMAGE FIX) --- */
         @media (max-width: 1024px) {
-            body { 
-                background-image: url("{{ url_for('static', filename='banner-logo-expanded-burned.png') }}");
-                background-size: cover; 
-                background-position: center; 
-                background-attachment: fixed;
-                padding: 20px; 
-                height: auto; 
-                min-height: 100vh;
-                overflow-y: auto;
+            body {
+                background-image: url("{{ url_for('static', filename='banner-logo-expanded-burned.webp') }}");
+                background-size: cover; background-position: center; background-attachment: fixed; padding: 18px;
             }
-            
-            body::before {
-                content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-                background: rgba(0, 0, 0, 0.6); z-index: -1;
-            }
-
-            .login-container { 
-                width: 100%; max-width: 450px; 
-                height: auto; min-height: auto; 
-                flex-direction: column; 
-                border-radius: 24px; 
-                background-color: rgba(255, 255, 255, 0.95); 
-                backdrop-filter: blur(10px);
-                box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3); 
-            }
-            
+            body::before { content: ''; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: -1; }
+            .login-container { width: 100%; max-width: 440px; min-height: auto; border-radius: 24px; background: rgba(255,255,255,0.96); }
             .login-left { display: none; }
-            
-            .login-right { 
-                flex: none; width: 100%; padding: 40px 30px; 
-                box-shadow: none; background: transparent; 
-            }
-            
-            .login-content { max-width: 100%; }
+            .login-right { min-width: 0; width: 100%; padding: 32px 24px; box-shadow: none; background: transparent; }
         }
     </style>
 </head>
 <body>
-
     <div class="login-container">
-        <!-- Bagian Kiri (Desktop Only) -->
         <div class="login-left">
             <div class="banner-content">
                 <h1>Master Your Money,<br>Own Your Future.</h1>
-                <p>Track your expenses, stay within budget, and achieve your financial dreams with MyDuit.</p>
+                <p>Track your expenses, set monthly budgets, and stay on top of every wallet with MyDuit.</p>
             </div>
         </div>
 
-        <!-- Bagian Kanan (Form) -->
         <div class="login-right">
             <div class="login-content">
-                <!-- Logo -->
                 <img src="{{ url_for('static', filename='logo-myDuit-nobg.png') }}" alt="MyDuit Logo" class="logo-img">
-                
                 <div class="text-header">
                     <h2>Welcome <span>Back!</span></h2>
                     <p class="subtitle">Please enter your details to sign in.</p>
@@ -160,32 +86,29 @@
                 {% with messages = get_flashed_messages() %}
                     {% if messages %}
                         <div class="alert">
-                            <i class="fas fa-exclamation-circle"></i> {{ messages[0] }}
+                            <i class="fas fa-exclamation-circle"></i> <span>{{ messages[0] }}</span>
                         </div>
                     {% endif %}
                 {% endwith %}
 
-                <form method="POST" action="/login">
+                <form method="POST" action="{{ url_for('login') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="form-group">
-                        <input type="text" name="username" class="form-control" placeholder="Enter Username" required>
+                        <input type="text" name="username" class="form-control" placeholder="Username" autocomplete="username" required>
                     </div>
-                    
                     <div class="form-group">
-                        <input type="password" name="password" class="form-control" placeholder="Password" required>
+                        <input type="password" name="password" class="form-control" placeholder="Password" autocomplete="current-password" required>
                     </div>
-
-                    <div style="text-align: right; margin-bottom: 20px;">
-                        <a href="/forgot_password" style="font-size: 12px; color: #59239C; text-decoration: none; font-weight: 600;">Forgot Password?</a>
+                    <div style="text-align: right; margin-bottom: 18px;">
+                        <a href="{{ url_for('forgot_password') }}" style="font-size: 12px; color: #59239C; text-decoration: none; font-weight: 600;">Forgot Password?</a>
                     </div>
-
                     <div class="btn-group">
                         <button type="submit" class="btn btn-primary">Sign In</button>
-                        <a href="/register" class="btn btn-outline">Create account</a>
+                        <a href="{{ url_for('register') }}" class="btn btn-outline">Create account</a>
                     </div>
                 </form>
             </div>
         </div>
     </div>
-
 </body>
 </html>

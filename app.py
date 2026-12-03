@@ -1,528 +1,1054 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
-import psycopg2
-import psycopg2.extras
-from datetime import datetime
-import json
+"""myDuit - Personal Finance Tracker built with Flask & Supabase PostgreSQL."""
+
+from datetime import date, timedelta
+import logging
 import os
-from werkzeug.utils import secure_filename
 
-app = Flask(__name__)
-app.secret_key = 'kunci_rahasia_anda' 
+from dotenv import load_dotenv
+from flask import (
+    Flask,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from flask_wtf.csrf import CSRFError, CSRFProtect
+import psycopg2
+from werkzeug.security import generate_password_hash
 
-# --- KONFIGURASI FILE UPLOAD ---
-# Gunakan path absolut untuk keamanan dan konsistensi
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-UPLOAD_FOLDER = os.path.join(BASE_DIR, 'static', 'uploads')
-ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
+from db import DatabaseUnavailableError, get_db
+from helpers import (
+    ALLOWED_CATEGORY_ICONS,
+    ALLOWED_TRANSACTION_TYPES,
+    ALLOWED_WALLET_TYPES,
+    EMAIL_RE,
+    HEX_COLOR_RE,
+    MONTH_RE,
+    USERNAME_RE,
+    WALLET_PROVIDERS,
+    clear_failed_logins,
+    format_rupiah,
+    get_budgets_with_progress,
+    get_cashflow_totals,
+    get_current_month_daily_expenses,
+    get_current_user,
+    get_owned_category,
+    get_owned_wallet,
+    get_recent_transactions,
+    get_static_avatars,
+    get_user_categories,
+    get_user_transfers,
+    get_user_wallets,
+    get_yearly_expense_series,
+    is_rate_limited,
+    login_required,
+    parse_date_input,
+    parse_money,
+    parse_month_input,
+    record_failed_login,
+    safe_redirect_target,
+    save_profile_image,
+    seed_default_categories,
+    serialize_transactions_for_js,
+    verify_password_and_upgrade,
+)
 
-app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+load_dotenv()
 
-# Pastikan folder ada
-os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+logger = logging.getLogger(__name__)
+csrf = CSRFProtect()
 
-# --- KONFIGURASI DATABASE ---
-DB_HOST = "localhost"
-DB_NAME = "finance_db"
-DB_USER = "postgres"
-DB_PASS = "msibravo"   
-DB_PORT = "5433"       
 
-def get_db_connection():
-    try:
-        conn = psycopg2.connect(
-            host=DB_HOST, 
-            database=DB_NAME, 
-            user=DB_USER, 
-            password=DB_PASS, 
-            port=DB_PORT 
+def create_app(test_config=None):
+    """Create and configure the Flask application."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    static_dir = os.path.join(base_dir, "public", "static")
+    template_dir = os.path.join(base_dir, "templates")
+
+    app = Flask(
+        __name__,
+        template_folder=template_dir,
+        static_folder=static_dir,
+        static_url_path="/static",
+    )
+
+    upload_folder = os.path.join(static_dir, "uploads")
+    if not os.getenv("VERCEL"):
+        os.makedirs(upload_folder, exist_ok=True)
+
+    # Load secret key from environment (fail fast if missing in real runs)
+    secret_key = (test_config or {}).get("SECRET_KEY") or os.getenv("SECRET_KEY", "").strip()
+    if not secret_key or secret_key == "replace-with-a-long-random-secret-key":
+        raise RuntimeError(
+            "SECRET_KEY is not set. Copy .env.example to .env and configure a strong SECRET_KEY."
         )
-        return conn
-    except Exception as e:
-        print(f"Database connection error: {e}")
-        return None
 
-# --- HELPER: GET USER DATA UNTUK SIDEBAR ---
-def get_current_user():
-    if 'user_id' not in session: return None
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
-    cur.execute("SELECT * FROM users WHERE user_id = %s", (session['user_id'],))
-    user = cur.fetchone()
-    cur.close()
-    conn.close()
-    return user
+    app.config.update(
+        SECRET_KEY=secret_key,
+        UPLOAD_FOLDER=upload_folder,
+        MAX_CONTENT_LENGTH=3 * 1024 * 1024,  # 3 MB max upload size
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true",
+        DATABASE_URL=os.getenv("DATABASE_URL", "").strip() or None,
+    )
 
-def allowed_file(filename):
-    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+    if test_config:
+        app.config.update(test_config)
 
-# --- AUTH ROUTES ---
-@app.route('/')
-def home():
-    if 'user_id' in session:
-        return redirect(url_for('dashboard'))
-    return redirect(url_for('login'))
+    csrf.init_app(app)
+    app.template_filter("rupiah")(format_rupiah)
 
-@app.route('/login', methods=['GET', 'POST'])
-def login():
-    if request.method == 'POST':
-        username = request.form['username']
-        password = request.form['password']
-        
-        conn = get_db_connection()
-        if conn:
-            cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
-            cur.execute('SELECT * FROM users WHERE username = %s AND password = %s', (username, password))
-            account = cur.fetchone()
-            cur.close()
-            conn.close()
-            
-            if account:
-                session['user_id'] = account['user_id']
-                session['username'] = account['username']
-                return redirect(url_for('dashboard'))
-            else:
-                flash('Incorrect username or password!')
-    return render_template('login.html')
+    def open_db():
+        return get_db(app.config.get("DATABASE_URL"))
 
-@app.route('/register', methods=['GET', 'POST'])
-def register():
-    if request.method == 'POST':
-        username = request.form['username']
-        email = request.form['email']
-        password = request.form['password']
-        
-        conn = get_db_connection()
-        if conn:
-            cur = conn.cursor()
-            try:
-                # Cek apakah username sudah ada
-                cur.execute('SELECT user_id FROM users WHERE username = %s', (username,))
+    # --- TEMPLATE GLOBALS ---
+
+    @app.context_processor
+    def inject_common_globals():
+        today = date.today()
+        return {
+            "today_iso": today.strftime("%Y-%m-%d"),
+            "current_month_iso": today.strftime("%Y-%m"),
+            "current_year": today.year,
+            "allowed_icons": ALLOWED_CATEGORY_ICONS,
+            "wallet_providers": WALLET_PROVIDERS,
+            "current_username": session.get("username", ""),
+        }
+
+    # --- SECURITY HEADERS & ERROR HANDLERS ---
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self' https://cdn.jsdelivr.net; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; "
+            "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; "
+            "img-src 'self' data: https://*.supabase.co; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "frame-ancestors 'none'"
+        )
+        return response
+
+    @app.errorhandler(DatabaseUnavailableError)
+    def handle_db_unavailable(err):
+        logger.error("Database unavailable: %s", err)
+        return (
+            render_template(
+                "error.html",
+                title="Database Unavailable",
+                message="Could not connect to Supabase right now. Please check your DATABASE_URL in .env and try again.",
+            ),
+            503,
+        )
+
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(err):
+        if request.path.startswith("/api/"):
+            return jsonify({"status": "error", "message": "Invalid or missing CSRF token."}), 400
+        flash("Your form session expired. Please try again.")
+        return redirect(url_for("login") if "user_id" not in session else url_for("dashboard"))
+
+    @app.errorhandler(413)
+    def handle_file_too_large(err):
+        flash("Uploaded file is too large (maximum allowed size is 3 MB).")
+        return redirect(url_for("profile"))
+
+    @app.errorhandler(404)
+    def handle_not_found(err):
+        return (
+            render_template(
+                "error.html",
+                title="Page Not Found",
+                message="The page you requested does not exist.",
+            ),
+            404,
+        )
+
+    # --- AUTH ROUTES ---
+
+    @app.route("/")
+    def home():
+        if "user_id" in session:
+            return redirect(url_for("dashboard"))
+        return redirect(url_for("login"))
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        if "user_id" in session:
+            return redirect(url_for("dashboard"))
+
+        if request.method == "POST":
+            client_ip = request.remote_addr or "unknown"
+            if is_rate_limited(client_ip):
+                flash("Too many failed login attempts. Please wait a few minutes and try again.")
+                return render_template("login.html"), 429
+
+            username = request.form.get("username", "").strip()
+            password = request.form.get("password", "")
+
+            if not username or not password:
+                flash("Please enter both username and password.")
+                return render_template("login.html"), 400
+
+            with open_db() as cur:
+                cur.execute(
+                    """
+                    SELECT user_id, username, password_hash
+                    FROM users
+                    WHERE username = %s
+                    """,
+                    (username,),
+                )
+                account = cur.fetchone()
+
+                if account and verify_password_and_upgrade(cur, account, password):
+                    clear_failed_logins(client_ip)
+                    session.clear()
+                    session.permanent = True
+                    session["user_id"] = account["user_id"]
+                    session["username"] = account["username"]
+                    return redirect(url_for("dashboard"))
+
+            record_failed_login(client_ip)
+            flash("Incorrect username or password.")
+            return render_template("login.html"), 401
+
+        return render_template("login.html")
+
+    @app.route("/register", methods=["GET", "POST"])
+    def register():
+        if "user_id" in session:
+            return redirect(url_for("dashboard"))
+
+        if request.method == "POST":
+            username = request.form.get("username", "").strip()
+            email = request.form.get("email", "").strip().lower()
+            password = request.form.get("password", "")
+            confirm_password = request.form.get("confirm_password", "")
+
+            if not USERNAME_RE.match(username):
+                flash("Username must be 3-30 characters (letters, numbers, underscores only).")
+                return render_template("register.html"), 400
+
+            if not EMAIL_RE.match(email) or len(email) > 120:
+                flash("Please enter a valid email address.")
+                return render_template("register.html"), 400
+
+            if len(password) < 8:
+                flash("Password must be at least 8 characters long.")
+                return render_template("register.html"), 400
+
+            if password != confirm_password:
+                flash("Passwords do not match.")
+                return render_template("register.html"), 400
+
+            password_hash = generate_password_hash(password)
+
+            with open_db() as cur:
+                cur.execute(
+                    """
+                    SELECT user_id FROM users
+                    WHERE LOWER(username) = LOWER(%s) OR LOWER(email) = LOWER(%s)
+                    """,
+                    (username, email),
+                )
                 if cur.fetchone():
-                    flash('Username already taken!')
-                    return redirect(url_for('register'))
-                
-                # Insert user baru
-                cur.execute("""
-                    INSERT INTO users (username, password, email, full_name, profile_pic) 
+                    flash("Username or email is already registered.")
+                    return render_template("register.html"), 409
+
+                cur.execute(
+                    """
+                    INSERT INTO users (username, email, password_hash, full_name, profile_pic)
                     VALUES (%s, %s, %s, %s, %s)
-                """, (username, password, email, username, None)) # full_name default = username
-                
-                conn.commit()
-                flash('Registration successful! Please login.')
-                return redirect(url_for('login'))
-                
-            except Exception as e:
-                conn.rollback()
-                print(f"Error: {e}")
-                flash('Registration failed. Please try again.')
-            finally:
-                cur.close()
-                conn.close()
-                
-    return render_template('register.html')
+                    RETURNING user_id
+                    """,
+                    (username, email, password_hash, username, None),
+                )
+                new_user_id = cur.fetchone()["user_id"]
+                seed_default_categories(cur, new_user_id)
 
-# --- FORGOT PASSWORD (BARU) ---
-@app.route('/forgot_password', methods=['GET', 'POST'])
-def forgot_password():
-    if 'user_id' in session:
-        return redirect(url_for('dashboard'))
-        
-    stage = 1
-    if request.method == 'POST':
-        stage = int(request.form.get('stage', 1))
-        
-        conn = get_db_connection()
-        cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
-        
+            flash("Registration successful! Please sign in.")
+            return redirect(url_for("login"))
+
+        return render_template("register.html")
+
+    @app.route("/forgot_password", methods=["GET"])
+    def forgot_password():
+        if "user_id" in session:
+            return redirect(url_for("dashboard"))
+        return render_template("forgot_password.html")
+
+    @app.route("/logout", methods=["POST"])
+    @login_required
+    def logout():
+        session.clear()
+        flash("You have been logged out.")
+        return redirect(url_for("login"))
+
+    # --- DASHBOARD ---
+
+    @app.route("/dashboard")
+    @login_required
+    def dashboard():
+        user_id = session["user_id"]
+        today = date.today()
+        month_str = today.strftime("%Y-%m")
+
+        with open_db() as cur:
+            user = get_current_user(cur, user_id)
+            if not user:
+                session.clear()
+                return redirect(url_for("login"))
+
+            wallets = get_user_wallets(cur, user_id)
+            categories = get_user_categories(cur, user_id)
+            transactions = get_recent_transactions(cur, user_id, limit=250)
+            total_income, total_expense = get_cashflow_totals(cur, user_id)
+            yearly_expenses = get_yearly_expense_series(cur, user_id, today.year)
+            monthly_daily_map = get_current_month_daily_expenses(cur, user_id, today.year, today.month)
+            budgets, total_month_spent = get_budgets_with_progress(cur, user_id, month_str)
+
+        balance = sum(w["current_balance"] for w in wallets)
+        transactions_json = serialize_transactions_for_js(transactions)
+        sorted_wallets = sorted(wallets, key=lambda w: w["wallet_name"].lower())
+
+        return render_template(
+            "dashboard.html",
+            user=user,
+            username=user["username"],
+            wallets=sorted_wallets,
+            categories=categories,
+            transactions=transactions,
+            transactions_json=transactions_json,
+            balance=balance,
+            total_income=total_income,
+            total_expense=total_expense,
+            yearly_expenses=yearly_expenses,
+            monthly_daily_expenses=monthly_daily_map,
+            budgets=budgets[:3],
+            total_month_spent=total_month_spent,
+            active_page="dashboard",
+            current_endpoint="dashboard",
+        )
+
+    # --- WALLETS & TRANSFERS ---
+
+    @app.route("/wallet", methods=["GET", "POST"])
+    @login_required
+    def wallet():
+        user_id = session["user_id"]
+
+        if request.method == "POST":
+            wallet_name = request.form.get("wallet_name", "").strip()
+            wallet_type = request.form.get("wallet_type", "").strip()
+            raw_balance = request.form.get("initial_balance", "0")
+
+            if not wallet_name or len(wallet_name) > 60:
+                flash("Wallet name is required (max 60 characters).")
+                return redirect(url_for("wallet"))
+
+            if wallet_type not in ALLOWED_WALLET_TYPES:
+                flash("Please choose a valid wallet type.")
+                return redirect(url_for("wallet"))
+
+            initial_balance, err = parse_money(raw_balance, allow_zero=True)
+            if err:
+                flash(f"Initial balance error: {err}")
+                return redirect(url_for("wallet"))
+
+            with open_db() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO wallets (user_id, wallet_name, wallet_type, initial_balance)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    (user_id, wallet_name, wallet_type, initial_balance),
+                )
+
+            flash(f"Wallet '{wallet_name}' added.")
+            return redirect(url_for("wallet"))
+
+        with open_db() as cur:
+            user = get_current_user(cur, user_id)
+            wallets = get_user_wallets(cur, user_id)
+            categories = get_user_categories(cur, user_id)
+            transactions = get_recent_transactions(cur, user_id, limit=250)
+            transfers = get_user_transfers(cur, user_id, limit=30)
+            total_income, total_expense = get_cashflow_totals(cur, user_id)
+
+        balance = sum(w["current_balance"] for w in wallets)
+        transactions_json = serialize_transactions_for_js(transactions)
+
+        return render_template(
+            "wallet.html",
+            user=user,
+            username=user["username"],
+            wallets=wallets,
+            categories=categories,
+            transactions=transactions,
+            transactions_json=transactions_json,
+            transfers=transfers,
+            balance=balance,
+            total_income=total_income,
+            total_expense=total_expense,
+            active_page="wallet",
+            current_endpoint="wallet",
+        )
+
+    @app.route("/transfer", methods=["POST"])
+    @login_required
+    def transfer():
+        user_id = session["user_id"]
+        next_page = request.form.get("next_page", "wallet")
+
         try:
-            if stage == 1:
-                # Stage 1: Verifikasi Username
-                username = request.form['username']
-                cur.execute("SELECT * FROM users WHERE username = %s", (username,))
-                user = cur.fetchone()
-                
-                if user:
-                    session['reset_user_id'] = user['user_id']
-                    session['reset_username'] = user['username']
-                    stage = 2 # Lanjut ke tahap verifikasi email
+            from_id = int(request.form.get("from_wallet_id", ""))
+            to_id = int(request.form.get("to_wallet_id", ""))
+        except ValueError:
+            flash("Please select both source and destination wallets.")
+            return safe_redirect_target(next_page, default="wallet")
+
+        if from_id == to_id:
+            flash("Source and destination wallets must be different.")
+            return safe_redirect_target(next_page, default="wallet")
+
+        amount, err = parse_money(request.form.get("amount"))
+        if err:
+            flash(err)
+            return safe_redirect_target(next_page, default="wallet")
+
+        transfer_date, date_err = parse_date_input(request.form.get("transfer_date"))
+        if date_err:
+            flash(date_err)
+            return safe_redirect_target(next_page, default="wallet")
+
+        note = request.form.get("note", "").strip()[:300]
+
+        with open_db() as cur:
+            from_wallet = get_owned_wallet(cur, user_id, from_id)
+            to_wallet = get_owned_wallet(cur, user_id, to_id)
+            if not from_wallet or not to_wallet:
+                flash("Invalid wallet selection.")
+                return safe_redirect_target(next_page, default="wallet")
+
+            cur.execute(
+                """
+                INSERT INTO transfers (user_id, from_wallet_id, to_wallet_id, amount, note, transfer_date)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (user_id, from_id, to_id, amount, note, transfer_date),
+            )
+
+        flash(f"Transferred {format_rupiah(amount)} from {from_wallet['wallet_name']} to {to_wallet['wallet_name']}.")
+        return safe_redirect_target(next_page, default="wallet")
+
+    @app.route("/delete_transfer/<int:transfer_id>", methods=["POST"])
+    @login_required
+    def delete_transfer(transfer_id):
+        user_id = session["user_id"]
+        with open_db() as cur:
+            cur.execute(
+                "DELETE FROM transfers WHERE transfer_id = %s AND user_id = %s",
+                (transfer_id, user_id),
+            )
+            deleted = cur.rowcount
+        flash("Transfer deleted." if deleted else "Transfer not found.")
+        return redirect(url_for("wallet"))
+
+    @app.route("/delete_wallets", methods=["POST"])
+    @login_required
+    def delete_wallets():
+        user_id = session["user_id"]
+        raw_ids = request.form.getlist("delete_wallet_ids")
+        wallet_ids = [int(wid) for wid in raw_ids if wid.isdigit()]
+
+        if not wallet_ids:
+            flash("Select at least one wallet.")
+            return redirect(url_for("wallet"))
+
+        archived_count = 0
+        deleted_count = 0
+
+        with open_db() as cur:
+            for wid in wallet_ids:
+                owned = get_owned_wallet(cur, user_id, wid, active_only=True)
+                if not owned:
+                    continue
+
+                cur.execute(
+                    """
+                    SELECT
+                        EXISTS(SELECT 1 FROM transactions WHERE wallet_id = %s AND user_id = %s)
+                        OR EXISTS(
+                            SELECT 1 FROM transfers
+                            WHERE user_id = %s AND (from_wallet_id = %s OR to_wallet_id = %s)
+                        ) AS has_history
+                    """,
+                    (wid, user_id, user_id, wid, wid),
+                )
+                has_history = cur.fetchone()["has_history"]
+
+                if has_history:
+                    cur.execute(
+                        "UPDATE wallets SET archived_at = NOW() WHERE wallet_id = %s AND user_id = %s",
+                        (wid, user_id),
+                    )
+                    archived_count += 1
                 else:
-                    flash('Username not found.')
-                    stage = 1
-            
-            elif stage == 2:
-                # Stage 2: Verifikasi Email
-                email = request.form['email']
-                user_id = session.get('reset_user_id')
-                
-                if not user_id:
-                    return redirect(url_for('forgot_password'))
-                
-                # Cek apakah email cocok dengan user_id yang disimpan di session
-                cur.execute("SELECT * FROM users WHERE user_id = %s AND email = %s", (user_id, email))
-                user = cur.fetchone()
-                
-                if user:
-                    stage = 3 # Lanjut ke tahap reset password
-                else:
-                    flash('Email does not match our records.')
-                    stage = 2
-            
-            elif stage == 3:
-                # Stage 3: Buat Password Baru
-                new_pass = request.form['new_password']
-                confirm_pass = request.form['confirm_password']
-                user_id = session.get('reset_user_id')
-                
-                if not user_id:
-                    return redirect(url_for('forgot_password'))
-                
-                if new_pass == confirm_pass:
-                    cur.execute("UPDATE users SET password = %s WHERE user_id = %s", (new_pass, user_id))
-                    conn.commit()
-                    
-                    # Bersihkan session
-                    session.pop('reset_user_id', None)
-                    session.pop('reset_username', None)
-                    
-                    flash('Password reset successful! Please login.')
-                    return redirect(url_for('login'))
-                else:
-                    flash('Passwords do not match.')
-                    stage = 3
-                    
-        except Exception as e:
-            print(f"Error in forgot password: {e}")
-            flash('An error occurred.')
-        finally:
-            cur.close()
-            conn.close()
-            
-    return render_template('forgot_password.html', stage=stage)
+                    cur.execute(
+                        "DELETE FROM wallets WHERE wallet_id = %s AND user_id = %s",
+                        (wid, user_id),
+                    )
+                    deleted_count += 1
 
-@app.route('/logout')
-def logout():
-    session.clear()
-    return redirect(url_for('login'))
+        if archived_count and deleted_count:
+            flash(f"Archived {archived_count} wallet(s) with history and deleted {deleted_count} empty wallet(s).")
+        elif archived_count:
+            flash(f"Archived {archived_count} wallet(s) so your transaction history stays safe.")
+        elif deleted_count:
+            flash(f"Deleted {deleted_count} empty wallet(s).")
+        else:
+            flash("No matching wallets were updated.")
 
-# --- DASHBOARD ---
-@app.route('/dashboard')
-def dashboard():
-    if 'user_id' not in session: return redirect(url_for('login'))
-    
-    user = get_current_user() 
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
-    
-    # 1. Ambil Transaksi
-    cur.execute("""
-        SELECT t.*, c.category_name, c.icon_class, c.color_code, w.wallet_name
-        FROM transactions t
-        LEFT JOIN categories c ON t.category_id = c.category_id
-        LEFT JOIN wallets w ON t.wallet_id = w.wallet_id
-        WHERE t.user_id = %s 
-        ORDER BY t.transaction_date DESC
-    """, (session['user_id'],))
-    transactions = cur.fetchall()
-    
-    # 2. Ambil Wallet & Saldo Real-time
-    cur.execute("""
-        SELECT w.*, 
-               (w.initial_balance + COALESCE(SUM(CASE 
-                   WHEN t.type = 'Income' THEN t.amount 
-                   WHEN t.type = 'Expense' THEN -t.amount 
-                   ELSE 0 END), 0)) as current_balance
-        FROM wallets w
-        LEFT JOIN transactions t ON w.wallet_id = t.wallet_id
-        WHERE w.user_id = %s
-        GROUP BY w.wallet_id
-    """, (session['user_id'],))
-    wallets_data = cur.fetchall()
-    
-    balance = sum(w['current_balance'] for w in wallets_data)
+        return redirect(url_for("wallet"))
 
-    # 3. Data Chart Tahunan
-    current_year = datetime.now().year
-    yearly_expenses = [0] * 12
-    for t in transactions:
-        if t['type'] == 'Expense' and t['transaction_date'].year == current_year:
-            month_idx = t['transaction_date'].month - 1
-            yearly_expenses[month_idx] += float(t['amount'])
+    # --- TRANSACTIONS ---
 
-    # 4. Ambil Categories untuk Modal
-    cur.execute("SELECT * FROM categories WHERE username_ref = %s ORDER BY type, category_name", (session['username'],))
-    categories = cur.fetchall()
+    @app.route("/add_transaction", methods=["POST"])
+    @login_required
+    def add_transaction():
+        user_id = session["user_id"]
+        next_page = request.form.get("next_page", "dashboard")
 
-    wallets_list = sorted(wallets_data, key=lambda x: x['wallet_name'])
+        name = request.form.get("name", "").strip()
+        t_type = request.form.get("type", "Expense").strip()
+        notes = request.form.get("notes", "").strip()[:500]
+        raw_amount = request.form.get("amount", "")
+        raw_date = request.form.get("transaction_date", "")
 
-    cur.close()
-    conn.close()
-    
-    return render_template('dashboard.html', 
-                           transactions=transactions, 
-                           balance=balance, 
-                           user=user, 
-                           username=session['username'],
-                           yearly_expenses=yearly_expenses,
-                           categories=categories,
-                           wallets=wallets_list)
+        if not name or len(name) > 100:
+            flash("Transaction title is required (max 100 characters).")
+            return safe_redirect_target(next_page)
 
-# --- WALLET PAGE ---
-@app.route('/wallet', methods=['GET', 'POST'])
-def wallet():
-    if 'user_id' not in session: return redirect(url_for('login'))
-    user = get_current_user()
-    
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+        if t_type not in ALLOWED_TRANSACTION_TYPES:
+            flash("Invalid transaction type.")
+            return safe_redirect_target(next_page)
 
-    if request.method == 'POST':
-        w_name = request.form['wallet_name']
-        w_type = request.form['wallet_type']
-        raw_balance = request.form.get('initial_balance', '0')
-        initial_bal = raw_balance.replace('.', '') if raw_balance else 0
-        cur.execute("INSERT INTO wallets (wallet_name, wallet_type, user_id, initial_balance) VALUES (%s, %s, %s, %s)", 
-                    (w_name, w_type, session['user_id'], initial_bal))
-        conn.commit()
-        return redirect(url_for('wallet'))
+        amount, err = parse_money(raw_amount)
+        if err:
+            flash(err)
+            return safe_redirect_target(next_page)
 
-    cur.execute("""
-        SELECT w.*, 
-               (w.initial_balance + COALESCE(SUM(CASE 
-                   WHEN t.type = 'Income' THEN t.amount 
-                   WHEN t.type = 'Expense' THEN -t.amount 
-                   ELSE 0 END), 0)) as current_balance
-        FROM wallets w
-        LEFT JOIN transactions t ON w.wallet_id = t.wallet_id
-        WHERE w.user_id = %s
-        GROUP BY w.wallet_id
-        ORDER BY w.wallet_id ASC
-    """, (session['user_id'],))
-    wallets = cur.fetchall()
+        tx_date, date_err = parse_date_input(raw_date)
+        if date_err:
+            flash(date_err)
+            return safe_redirect_target(next_page)
 
-    cur.execute("""
-        SELECT t.*, c.category_name, c.icon_class, w.wallet_name
-        FROM transactions t
-        LEFT JOIN categories c ON t.category_id = c.category_id
-        LEFT JOIN wallets w ON t.wallet_id = w.wallet_id
-        WHERE t.user_id = %s 
-        ORDER BY t.transaction_date DESC
-    """, (session['user_id'],))
-    transactions = cur.fetchall()
-
-    cur.execute("SELECT * FROM categories WHERE username_ref = %s ORDER BY type, category_name", (session['username'],))
-    categories = cur.fetchall()
-
-    total_balance = sum(w['current_balance'] for w in wallets)
-    total_income = sum(t['amount'] for t in transactions if t['type'] == 'Income')
-    total_expense = sum(t['amount'] for t in transactions if t['type'] == 'Expense')
-
-    cur.close()
-    conn.close()
-
-    return render_template('wallet.html', 
-                           wallets=wallets,
-                           transactions=transactions,
-                           categories=categories,
-                           balance=total_balance,
-                           total_income=total_income,
-                           total_expense=total_expense,
-                           username=session['username'],
-                           user=user)
-
-# --- REPORT PAGE ---
-@app.route('/budgets')
-def budgets():
-    if 'user_id' not in session: return redirect(url_for('login'))
-    user = get_current_user()
-    
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
-    
-    cur.execute("""
-        SELECT t.*, c.category_name, c.icon_class, c.color_code, w.wallet_name
-        FROM transactions t
-        LEFT JOIN categories c ON t.category_id = c.category_id
-        LEFT JOIN wallets w ON t.wallet_id = w.wallet_id
-        WHERE t.user_id = %s 
-        ORDER BY t.transaction_date DESC
-    """, (session['user_id'],))
-    transactions = cur.fetchall()
-    
-    cur.execute("""
-        SELECT w.*, 
-               (w.initial_balance + COALESCE(SUM(CASE 
-                   WHEN t.type = 'Income' THEN t.amount 
-                   WHEN t.type = 'Expense' THEN -t.amount 
-                   ELSE 0 END), 0)) as current_balance
-        FROM wallets w
-        LEFT JOIN transactions t ON w.wallet_id = t.wallet_id
-        WHERE w.user_id = %s
-        GROUP BY w.wallet_id
-    """, (session['user_id'],))
-    wallets_data = cur.fetchall()
-    balance = sum(w['current_balance'] for w in wallets_data)
-    cur.execute("SELECT * FROM categories WHERE username_ref = %s ORDER BY type, category_name", (session['username'],))
-    categories = cur.fetchall()
-
-    cur.close()
-    conn.close()
-    
-    return render_template('budgets.html', 
-                           transactions=transactions, 
-                           balance=balance, 
-                           username=session['username'],
-                           categories=categories,
-                           wallets=wallets_data,
-                           user=user)
-
-# --- PROFILE PAGE ---
-@app.route('/profile', methods=['GET', 'POST'])
-def profile():
-    if 'user_id' not in session: return redirect(url_for('login'))
-    
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
-
-    if request.method == 'POST':
-        full_name = request.form.get('full_name')
-        email = request.form.get('email')
-        profile_pic = None
-        
-        if request.form.get('selected_avatar'):
-            profile_pic = request.form.get('selected_avatar')
-            
-        if 'photo_upload' in request.files:
-            file = request.files['photo_upload']
-            if file and file.filename != '' and allowed_file(file.filename):
-                filename = secure_filename(f"user_{session['user_id']}_{file.filename}")
-                file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-                profile_pic = f"uploads/{filename}"
-        
         try:
-            if profile_pic:
-                cur.execute("""
-                    UPDATE users SET full_name = %s, email = %s, profile_pic = %s 
-                    WHERE user_id = %s
-                """, (full_name, email, profile_pic, session['user_id']))
-            else:
-                cur.execute("""
-                    UPDATE users SET full_name = %s, email = %s
-                    WHERE user_id = %s
-                """, (full_name, email, session['user_id']))
-            conn.commit()
-            flash("Profile updated successfully!")
-        except Exception as e:
-            conn.rollback()
-            print(f"Error updating profile: {e}")
-            flash("Error updating profile.")
-            
-        return redirect(url_for('profile'))
+            wallet_id = int(request.form.get("wallet_id", ""))
+            category_id = int(request.form.get("category_id", ""))
+        except ValueError:
+            flash("Please select both a wallet and a category.")
+            return safe_redirect_target(next_page)
 
-    user = get_current_user()
-    
-    # Deteksi file avatar di folder 'static'
-    static_avatars = []
-    static_dir = os.path.join(BASE_DIR, 'static')
-    
-    for i in range(1, 15):
-        found = False
-        for ext in ['png', 'jpg', 'jpeg', 'webp']:
-            fname = f"poto-{i}.{ext}"
-            full_path = os.path.join(static_dir, fname)
-            if os.path.exists(full_path):
-                static_avatars.append(fname)
-                found = True
-                break
-    
-    if not static_avatars:
-        static_avatars = [f'poto-{i}.png' for i in range(1, 15)]
-    
-    cur.close()
-    conn.close()
-    
-    return render_template('profile.html', user=user, username=session['username'], static_avatars=static_avatars)
+        with open_db() as cur:
+            if not get_owned_wallet(cur, user_id, wallet_id):
+                flash("Selected wallet was not found.")
+                return safe_redirect_target(next_page)
 
-# --- TRANSACTIONS & CATEGORIES ---
-@app.route('/add_transaction', methods=['POST'])
-def add_transaction():
-    if 'user_id' not in session: return redirect(url_for('login'))
-    name = request.form['name']
-    category_id = request.form.get('category_id') 
-    wallet_id = request.form.get('wallet_id')     
-    t_type = request.form.get('type', 'Expense')
-    notes = request.form.get('notes', '')
-    raw_amount = request.form['amount']
-    amount = raw_amount.replace('.', '') if raw_amount else 0
+            if not get_owned_category(cur, user_id, category_id, expected_type=t_type):
+                flash("Selected category does not match your account or transaction type.")
+                return safe_redirect_target(next_page)
 
-    if not wallet_id:
-        flash("Please select a wallet!")
-        return redirect(request.referrer or url_for('dashboard'))
+            cur.execute(
+                """
+                INSERT INTO transactions
+                    (user_id, wallet_id, category_id, transaction_name, type, amount, notes, transaction_date)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (user_id, wallet_id, category_id, name, t_type, amount, notes, tx_date),
+            )
 
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        cur.execute("""
-            INSERT INTO transactions (user_id, transaction_name, type, amount, notes, category_id, wallet_id)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-        """, (session['user_id'], name, t_type, amount, notes, category_id, wallet_id))
-        conn.commit()
-    except Exception as e:
-        print(f"Error adding transaction: {e}")
-    finally:
-        cur.close()
-        conn.close()
-    return redirect(request.referrer or url_for('dashboard'))
+        flash("Transaction saved!")
+        return safe_redirect_target(next_page)
 
-@app.route('/api/add_category_ajax', methods=['POST'])
-def add_category_ajax():
-    if 'user_id' not in session: return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
-    data = request.get_json()
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
-    try:
-        cur.execute("""
-            INSERT INTO categories (category_name, type, icon_class, color_code, username_ref)
-            VALUES (%s, %s, %s, %s, %s) RETURNING category_id
-        """, (data.get('category_name'), data.get('type'), data.get('icon_class'), data.get('color_code'), session['username']))
-        new_id = cur.fetchone()[0]
-        conn.commit()
-        return jsonify({'status': 'success', 'category_id': new_id, 'name': data.get('category_name'), 'icon': data.get('icon_class'), 'color': data.get('color_code')})
-    except Exception as e:
-        return jsonify({'status': 'error', 'message': str(e)})
-    finally:
-        cur.close()
-        conn.close()
+    @app.route("/edit_transaction/<int:transaction_id>", methods=["POST"])
+    @login_required
+    def edit_transaction(transaction_id):
+        user_id = session["user_id"]
+        next_page = request.form.get("next_page", "dashboard")
 
-@app.route('/delete_transaction/<int:transaction_id>', methods=['POST'])
-def delete_transaction(transaction_id):
-    if 'user_id' not in session: return redirect(url_for('login'))
-    conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute('DELETE FROM transactions WHERE transaction_id = %s AND user_id = %s', (transaction_id, session['user_id']))
-    conn.commit()
-    cur.close()
-    conn.close()
-    return redirect(request.referrer or url_for('dashboard'))
+        name = request.form.get("name", "").strip()
+        t_type = request.form.get("type", "Expense").strip()
+        notes = request.form.get("notes", "").strip()[:500]
+        raw_amount = request.form.get("amount", "")
+        raw_date = request.form.get("transaction_date", "")
 
-@app.route('/delete_wallets', methods=['POST'])
-def delete_wallets():
-    if 'user_id' not in session: return redirect(url_for('login'))
-    raw_ids = request.form.getlist('delete_wallet_ids')
-    wallet_ids = [int(wid) for wid in raw_ids if wid.isdigit()]
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        if wallet_ids:
-            cur.execute('DELETE FROM transactions WHERE wallet_id = ANY(%s) AND user_id = %s', (wallet_ids, session['user_id']))
-            cur.execute('DELETE FROM wallets WHERE wallet_id = ANY(%s) AND user_id = %s', (wallet_ids, session['user_id']))
-            conn.commit()
-    except Exception as e:
-        conn.rollback()
-    finally:
-        cur.close()
-        conn.close()
-    return redirect(url_for('wallet'))
+        if not name or len(name) > 100 or t_type not in ALLOWED_TRANSACTION_TYPES:
+            flash("Invalid transaction title or type.")
+            return safe_redirect_target(next_page)
 
-if __name__ == '__main__':
-    # use_reloader=False untuk mencegah error saat shutdown
-    app.run(debug=True, use_reloader=False)
+        amount, err = parse_money(raw_amount)
+        if err:
+            flash(err)
+            return safe_redirect_target(next_page)
+
+        tx_date, date_err = parse_date_input(raw_date)
+        if date_err:
+            flash(date_err)
+            return safe_redirect_target(next_page)
+
+        try:
+            wallet_id = int(request.form.get("wallet_id", ""))
+            category_id = int(request.form.get("category_id", ""))
+        except ValueError:
+            flash("Please select both a wallet and a category.")
+            return safe_redirect_target(next_page)
+
+        with open_db() as cur:
+            if not get_owned_wallet(cur, user_id, wallet_id):
+                flash("Selected wallet was not found.")
+                return safe_redirect_target(next_page)
+
+            if not get_owned_category(cur, user_id, category_id, expected_type=t_type):
+                flash("Selected category does not match your account or transaction type.")
+                return safe_redirect_target(next_page)
+
+            cur.execute(
+                """
+                UPDATE transactions
+                SET wallet_id = %s,
+                    category_id = %s,
+                    transaction_name = %s,
+                    type = %s,
+                    amount = %s,
+                    notes = %s,
+                    transaction_date = %s
+                WHERE transaction_id = %s AND user_id = %s
+                """,
+                (wallet_id, category_id, name, t_type, amount, notes, tx_date, transaction_id, user_id),
+            )
+            updated = cur.rowcount
+
+        flash("Transaction updated!" if updated else "Transaction not found.")
+        return safe_redirect_target(next_page)
+
+    @app.route("/delete_transaction/<int:transaction_id>", methods=["POST"])
+    @login_required
+    def delete_transaction(transaction_id):
+        user_id = session["user_id"]
+        next_page = request.form.get("next_page", "dashboard")
+
+        with open_db() as cur:
+            cur.execute(
+                "DELETE FROM transactions WHERE transaction_id = %s AND user_id = %s",
+                (transaction_id, user_id),
+            )
+            deleted = cur.rowcount
+
+        flash("Transaction deleted." if deleted else "Transaction not found.")
+        return safe_redirect_target(next_page)
+
+    # --- CATEGORIES ---
+
+    @app.route("/categories", methods=["GET", "POST"])
+    @login_required
+    def categories():
+        user_id = session["user_id"]
+
+        if request.method == "POST":
+            action = request.form.get("action", "create")
+            cat_name = request.form.get("category_name", "").strip()
+            cat_type = request.form.get("type", "Expense").strip()
+            icon_class = request.form.get("icon_class", "fas fa-wallet").strip()
+            color_code = request.form.get("color_code", "#59239C").strip()
+
+            if not cat_name or len(cat_name) > 60:
+                flash("Category name is required (max 60 characters).")
+                return redirect(url_for("categories"))
+
+            if action != "edit" and cat_type not in ALLOWED_TRANSACTION_TYPES:
+                flash("Invalid category type.")
+                return redirect(url_for("categories"))
+
+            if icon_class not in ALLOWED_CATEGORY_ICONS:
+                flash("Please choose a valid icon.")
+                return redirect(url_for("categories"))
+
+            if not HEX_COLOR_RE.match(color_code):
+                flash("Please pick a valid hex color.")
+                return redirect(url_for("categories"))
+
+            try:
+                with open_db() as cur:
+                    if action == "edit":
+                        cat_id = int(request.form.get("category_id", ""))
+                        cur.execute(
+                            """
+                            UPDATE categories
+                            SET category_name = %s, icon_class = %s, color_code = %s
+                            WHERE category_id = %s AND user_id = %s
+                            """,
+                            (cat_name, icon_class, color_code, cat_id, user_id),
+                        )
+                        flash("Category updated!" if cur.rowcount else "Category not found.")
+                    else:
+                        cur.execute(
+                            """
+                            INSERT INTO categories (user_id, category_name, type, icon_class, color_code)
+                            VALUES (%s, %s, %s, %s, %s)
+                            """,
+                            (user_id, cat_name, cat_type, icon_class, color_code),
+                        )
+                        flash(f"Category '{cat_name}' added.")
+            except psycopg2.IntegrityError:
+                flash("A category with that name and type already exists.")
+            except ValueError:
+                flash("Invalid category ID.")
+
+            return redirect(url_for("categories"))
+
+        with open_db() as cur:
+            user = get_current_user(cur, user_id)
+            category_list = get_user_categories(cur, user_id)
+            wallets = get_user_wallets(cur, user_id)
+            transactions = get_recent_transactions(cur, user_id, limit=250)
+
+        return render_template(
+            "categories.html",
+            user=user,
+            username=user["username"],
+            categories=category_list,
+            wallets=wallets,
+            transactions=transactions,
+            transactions_json=serialize_transactions_for_js(transactions),
+            active_page="categories",
+            current_endpoint="categories",
+        )
+
+    @app.route("/delete_category/<int:category_id>", methods=["POST"])
+    @login_required
+    def delete_category(category_id):
+        user_id = session["user_id"]
+
+        with open_db() as cur:
+            cur.execute(
+                """
+                SELECT
+                    EXISTS(SELECT 1 FROM transactions WHERE category_id = %s AND user_id = %s)
+                    OR EXISTS(SELECT 1 FROM budgets WHERE category_id = %s AND user_id = %s) AS in_use
+                """,
+                (category_id, user_id, category_id, user_id),
+            )
+            if cur.fetchone()["in_use"]:
+                flash("Cannot delete this category because transactions or budgets still use it.")
+                return redirect(url_for("categories"))
+
+            cur.execute(
+                "DELETE FROM categories WHERE category_id = %s AND user_id = %s",
+                (category_id, user_id),
+            )
+            deleted = cur.rowcount
+
+        flash("Category deleted." if deleted else "Category not found.")
+        return redirect(url_for("categories"))
+
+    @app.route("/api/add_category_ajax", methods=["POST"])
+    @login_required
+    def add_category_ajax():
+        user_id = session["user_id"]
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"status": "error", "message": "Invalid JSON body."}), 400
+
+        cat_name = str(data.get("category_name", "")).strip()
+        cat_type = str(data.get("type", "Expense")).strip()
+        icon_class = str(data.get("icon_class", "fas fa-wallet")).strip()
+        color_code = str(data.get("color_code", "#59239C")).strip()
+
+        if not cat_name or len(cat_name) > 60:
+            return jsonify({"status": "error", "message": "Category name must be 1-60 characters."}), 400
+        if cat_type not in ALLOWED_TRANSACTION_TYPES:
+            return jsonify({"status": "error", "message": "Invalid category type."}), 400
+        if icon_class not in ALLOWED_CATEGORY_ICONS:
+            return jsonify({"status": "error", "message": "Invalid icon selected."}), 400
+        if not HEX_COLOR_RE.match(color_code):
+            return jsonify({"status": "error", "message": "Invalid hex color code."}), 400
+
+        try:
+            with open_db() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO categories (user_id, category_name, type, icon_class, color_code)
+                    VALUES (%s, %s, %s, %s, %s)
+                    RETURNING category_id
+                    """,
+                    (user_id, cat_name, cat_type, icon_class, color_code),
+                )
+                new_id = cur.fetchone()["category_id"]
+
+            return (
+                jsonify(
+                    {
+                        "status": "success",
+                        "category_id": new_id,
+                        "name": cat_name,
+                        "type": cat_type,
+                        "icon": icon_class,
+                        "color": color_code,
+                    }
+                ),
+                201,
+            )
+        except psycopg2.IntegrityError:
+            return jsonify({"status": "error", "message": "Category already exists."}), 409
+        except DatabaseUnavailableError:
+            raise
+        except Exception:
+            logger.exception("Unexpected error adding category via AJAX")
+            return jsonify({"status": "error", "message": "Could not create category right now."}), 500
+
+    # --- BUDGETS & REPORTS ---
+
+    @app.route("/budgets", methods=["GET", "POST"])
+    @login_required
+    def budgets():
+        user_id = session["user_id"]
+
+        if request.method == "POST":
+            month_str = request.form.get("month", "").strip()
+            raw_cat_id = request.form.get("category_id", "").strip()
+            raw_limit = request.form.get("limit_amount", "")
+
+            if not MONTH_RE.match(month_str):
+                flash("Please pick a valid month (YYYY-MM).")
+                return redirect(url_for("budgets"))
+
+            limit_amount, err = parse_money(raw_limit)
+            if err:
+                flash(err)
+                return redirect(url_for("budgets", month=month_str))
+
+            category_id = None
+            if raw_cat_id:
+                try:
+                    category_id = int(raw_cat_id)
+                except ValueError:
+                    flash("Invalid category selection.")
+                    return redirect(url_for("budgets", month=month_str))
+
+            with open_db() as cur:
+                if category_id is not None:
+                    cat = get_owned_category(cur, user_id, category_id, expected_type="Expense")
+                    if not cat:
+                        flash("Budgets can only be set on your Expense categories.")
+                        return redirect(url_for("budgets", month=month_str))
+
+                    cur.execute(
+                        """
+                        SELECT budget_id FROM budgets
+                        WHERE user_id = %s AND month = %s AND category_id = %s
+                        """,
+                        (user_id, month_str, category_id),
+                    )
+                else:
+                    cur.execute(
+                        """
+                        SELECT budget_id FROM budgets
+                        WHERE user_id = %s AND month = %s AND category_id IS NULL
+                        """,
+                        (user_id, month_str),
+                    )
+
+                existing = cur.fetchone()
+                if existing:
+                    cur.execute(
+                        "UPDATE budgets SET limit_amount = %s WHERE budget_id = %s AND user_id = %s",
+                        (limit_amount, existing["budget_id"], user_id),
+                    )
+                    flash("Monthly budget limit updated!")
+                else:
+                    cur.execute(
+                        """
+                        INSERT INTO budgets (user_id, category_id, month, limit_amount)
+                        VALUES (%s, %s, %s, %s)
+                        """,
+                        (user_id, category_id, month_str, limit_amount),
+                    )
+                    flash("Monthly budget saved!")
+
+            return redirect(url_for("budgets", month=month_str))
+
+        selected_month = parse_month_input(request.args.get("month"))
+
+        with open_db() as cur:
+            user = get_current_user(cur, user_id)
+            budget_items, total_month_spent = get_budgets_with_progress(cur, user_id, selected_month)
+            categories = get_user_categories(cur, user_id)
+            wallets = get_user_wallets(cur, user_id)
+            transactions = get_recent_transactions(cur, user_id, limit=250)
+
+        expense_categories = [c for c in categories if c["type"] == "Expense"]
+
+        return render_template(
+            "budgets.html",
+            user=user,
+            username=user["username"],
+            selected_month=selected_month,
+            budgets=budget_items,
+            total_month_spent=total_month_spent,
+            expense_categories=expense_categories,
+            categories=categories,
+            wallets=wallets,
+            transactions=transactions,
+            transactions_json=serialize_transactions_for_js(transactions),
+            active_page="budgets",
+            current_endpoint="budgets",
+        )
+
+    @app.route("/delete_budget/<int:budget_id>", methods=["POST"])
+    @login_required
+    def delete_budget(budget_id):
+        user_id = session["user_id"]
+        month_str = parse_month_input(request.form.get("month"))
+        with open_db() as cur:
+            cur.execute(
+                "DELETE FROM budgets WHERE budget_id = %s AND user_id = %s",
+                (budget_id, user_id),
+            )
+            deleted = cur.rowcount
+        flash("Budget removed." if deleted else "Budget not found.")
+        return redirect(url_for("budgets", month=month_str))
+
+    @app.route("/reports")
+    @login_required
+    def reports():
+        user_id = session["user_id"]
+        with open_db() as cur:
+            user = get_current_user(cur, user_id)
+            wallets = get_user_wallets(cur, user_id)
+            categories = get_user_categories(cur, user_id)
+            transactions = get_recent_transactions(cur, user_id, limit=500)
+            total_income, total_expense = get_cashflow_totals(cur, user_id)
+
+        balance = sum(w["current_balance"] for w in wallets)
+        transactions_json = serialize_transactions_for_js(transactions)
+
+        return render_template(
+            "reports.html",
+            user=user,
+            username=user["username"],
+            wallets=wallets,
+            categories=categories,
+            transactions=transactions,
+            transactions_json=transactions_json,
+            balance=balance,
+            total_income=total_income,
+            total_expense=total_expense,
+            active_page="reports",
+            current_endpoint="reports",
+        )
+
+    # --- PROFILE ---
+
+    @app.route("/profile", methods=["GET", "POST"])
+    @login_required
+    def profile():
+        user_id = session["user_id"]
+        static_avatars = get_static_avatars(app.static_folder)
+
+        if request.method == "POST":
+            full_name = request.form.get("full_name", "").strip()[:100]
+            email = request.form.get("email", "").strip().lower()
+            selected_avatar = request.form.get("selected_avatar", "").strip()
+
+            if not EMAIL_RE.match(email) or len(email) > 120:
+                flash("Please enter a valid email address.")
+                return redirect(url_for("profile"))
+
+            new_profile_pic = None
+
+            # 1. Uploaded custom photo takes priority if a file was chosen
+            uploaded_file = request.files.get("photo_upload")
+            if uploaded_file and uploaded_file.filename:
+                saved_path, img_err = save_profile_image(uploaded_file, app.config["UPLOAD_FOLDER"])
+                if img_err:
+                    flash(img_err)
+                    return redirect(url_for("profile"))
+                new_profile_pic = saved_path
+            elif selected_avatar:
+                if selected_avatar not in static_avatars:
+                    flash("Invalid avatar selection.")
+                    return redirect(url_for("profile"))
+                new_profile_pic = selected_avatar
+
+            try:
+                with open_db() as cur:
+                    cur.execute(
+                        "SELECT user_id FROM users WHERE LOWER(email) = LOWER(%s) AND user_id <> %s",
+                        (email, user_id),
+                    )
+                    if cur.fetchone():
+                        flash("That email address is already used by another account.")
+                        return redirect(url_for("profile"))
+
+                    if new_profile_pic:
+                        cur.execute(
+                            """
+                            UPDATE users
+                            SET full_name = %s, email = %s, profile_pic = %s
+                            WHERE user_id = %s
+                            """,
+                            (full_name or session["username"], email, new_profile_pic, user_id),
+                        )
+                    else:
+                        cur.execute(
+                            """
+                            UPDATE users
+                            SET full_name = %s, email = %s
+                            WHERE user_id = %s
+                            """,
+                            (full_name or session["username"], email, user_id),
+                        )
+                flash("Profile updated successfully!")
+            except psycopg2.IntegrityError:
+                flash("Could not update email because it is already taken.")
+
+            return redirect(url_for("profile"))
+
+        with open_db() as cur:
+            user = get_current_user(cur, user_id)
+            wallets = get_user_wallets(cur, user_id)
+            categories = get_user_categories(cur, user_id)
+            transactions = get_recent_transactions(cur, user_id, limit=100)
+
+        return render_template(
+            "profile.html",
+            user=user,
+            username=user["username"],
+            static_avatars=static_avatars,
+            wallets=wallets,
+            categories=categories,
+            transactions=transactions,
+            transactions_json=serialize_transactions_for_js(transactions),
+            active_page="profile",
+            current_endpoint="profile",
+        )
+
+    return app
+
+
+if __name__ == "__main__":
+    app = create_app()
+    debug_mode = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    app.run(debug=debug_mode, use_reloader=False)
