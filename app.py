@@ -1048,7 +1048,11 @@ def create_app(test_config=None):
     return app
 
 
+# Expose `app` at module level for Vercel Zero-Config Flask & WSGI servers
+app = create_app() if (os.getenv("SECRET_KEY") or os.getenv("VERCEL")) else None
+
+
 if __name__ == "__main__":
-    app = create_app()
+    local_app = app or create_app()
     debug_mode = os.getenv("FLASK_DEBUG", "false").lower() == "true"
-    app.run(debug=debug_mode, use_reloader=False)
+    local_app.run(debug=debug_mode, use_reloader=False)

@@ -98,11 +98,11 @@ $env:TEST_DATABASE_URL="postgresql://..."
 1. Ensure `database/schema.sql` has been executed in your Supabase **SQL Editor**.
 2. *(Optional, for custom profile uploads)* In Supabase **Storage**, create a **public** bucket named `avatars`.
 3. Push this repository to GitHub (confirm `.env` and `.venv/` are not committed).
-4. In **Vercel Dashboard -> Add New -> Project**, import the GitHub repository.
+4. In **Vercel Dashboard -> Add New -> Project**, import the GitHub repository (Vercel auto-detects **Flask** via `app.py` and `requirements.txt`; keep **Framework Preset** as `Flask` / default).
 5. Under **Project Settings -> Environment Variables**, add:
    - `SECRET_KEY` (strong random 64-character hex string)
    - `DATABASE_URL` (use Supabase's **Pooler** connection string with `?sslmode=require`)
    - `FLASK_DEBUG=false`
    - `SESSION_COOKIE_SECURE=true`
    - *(Optional for custom photo uploads)* `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_AVATAR_BUCKET=avatars`
-6. Click **Deploy**. Vercel routes `/static/*` from `public/static/*` via its CDN and runs Flask via `api/index.py` + `vercel.json`.
+6. Click **Deploy**. Vercel serves `/static/*` from `public/static/*` via its CDN and runs Flask directly from `app.py`.

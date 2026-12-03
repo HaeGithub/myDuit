@@ -369,13 +369,19 @@ class UnitAndSecurityTests(unittest.TestCase):
             self.assertTrue(stored_url.endswith(".png"))
             self.assertTrue(mocked_open.called)
 
-    def test_api_index_entrypoint_imports(self):
+    def test_root_app_entrypoint_exports_on_vercel(self):
         import importlib
+        import app as app_module
+
         with patch.dict(os.environ, {"VERCEL": "1", "SECRET_KEY": "vercel-entrypoint-secret-at-least-32-bytes"}):
-            mod = importlib.import_module("api.index")
-            self.assertEqual(mod.app.name, "app")
-            self.assertTrue(os.path.isdir(mod.app.static_folder))
-            self.assertTrue(os.path.isdir(mod.app.template_folder))
+            reloaded = importlib.reload(app_module)
+            self.assertIsNotNone(reloaded.app)
+            self.assertEqual(reloaded.app.name, "app")
+            self.assertTrue(os.path.isdir(reloaded.app.static_folder))
+            self.assertTrue(os.path.isdir(reloaded.app.template_folder))
+
+        # Restore clean module state after reload test
+        importlib.reload(app_module)
 
 
 @unittest.skipUnless(
